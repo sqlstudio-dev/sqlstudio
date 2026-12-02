@@ -24,16 +24,30 @@ jobs:
         shell: pwsh
         run: |
           choco install --yes cmake strawberryperl nasm
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m pip install --disable-pip-version-check --upgrade pip
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m pip install --disable-pip-version-check meson ninja
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
           $chocoBin = Join-Path $env:ChocolateyInstall "bin"
           $pythonScripts = Join-Path $env:pythonLocation "Scripts"
 
+          # The nasm package only adds its directory to the machine PATH,
+          # which this session does not see. Find nasm there and export it.
+          $machinePath = [Environment]::GetEnvironmentVariable("Path", "Machine")
+          $nasm = Get-Command nasm -ErrorAction SilentlyContinue
+          if (-not $nasm) {
+            $env:PATH = "$env:PATH;$machinePath"
+            $nasm = Get-Command nasm
+          }
+          $nasmDir = Split-Path $nasm.Source
+
           Add-Content -Path $env:GITHUB_PATH -Value $chocoBin
           Add-Content -Path $env:GITHUB_PATH -Value $pythonScripts
+          Add-Content -Path $env:GITHUB_PATH -Value $nasmDir
 
-          $env:PATH = "$chocoBin;$pythonScripts;$env:PATH"
+          $env:PATH = "$chocoBin;$pythonScripts;$nasmDir;$env:PATH"
 
           foreach ($tool in "cmake", "perl", "nasm", "meson", "ninja") {
             Get-Command $tool | Out-Null
