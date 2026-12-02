@@ -88,7 +88,7 @@ and verification instructions.
 SqlStudio follows a **release-on-demand** policy:
 
 - Releases are made when they are ready - not on a fixed calendar schedule.
-- Each release is tagged and published, with the packages for every platform, in the [Releases](../../releases) section of this repository.
+- Each release is tagged and published, with packages for Linux (`.deb`), macOS (Apple Silicon) and Windows, in the [Releases](../../releases) section of this repository.
 - Release notes are included with every tagged version.
 - Pre-release and development builds may be available on the `develop` branch but are not guaranteed to be stable.
 

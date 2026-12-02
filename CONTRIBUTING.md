@@ -412,7 +412,10 @@ never change it.
      the last RC. `master` only accepts pull requests from `releases/*`
      branches, merged with a merge commit.
    - After the merge, tag `vX.Y.Z` on `master`. The tag builds a draft
-     release; check its files and publish it (see Publishing).
+     release; when the Release job has succeeded, open that draft under
+     Releases, check its files and publish it (see Publishing). Never use
+     "Draft a new release": a release made by hand has no packages, and once
+     published it can no longer be changed and its tag cannot be used again.
    - Merge back with a pull request `releases/x.y.z` → `develop`. It conflicts
      in `wb_version.h` (and the files `set_version` changes) every time: keep
      `develop`'s version, the next minor.
@@ -432,7 +435,10 @@ to the tag that was pushed.
 When every build and package test of a `v*` tag has passed (CI result), the
 **Release** job collects the packages (`.deb` per distribution, `.dmg`, `.zip`,
 `.msi`), writes `SHA256SUMS` and the release notes (the commits since the
-previous tag) and runs `tools/publish_release.sh`:
+previous published release; drafts and tags without a release do not count.
+A final release goes back to the previous final release, so its notes cover
+all its RCs; an RC to the previous RC or final release)
+and runs `tools/publish_release.sh`:
 
 | Tag | Release |
 |---|---|
@@ -448,14 +454,18 @@ the package stays `1.1.0~rc1-1~ubuntu24.04`.
 
 The files are uploaded to a draft first, so a release never appears with only
 part of its files. If the job fails, re-run it: it fills in the existing draft
-again. Publish a draft only after the Release job has finished. A release that
+again. Publish a draft only after the Release job has succeeded: a draft of a
+failed or cancelled job may lack files or a check. A release that
 is already published is never changed; for a broken release, make a new tag.
 The repository has immutable releases turned on, so the files and the tag of
 a published release cannot be changed.
 
 The job publishes with the workflow's `GITHUB_TOKEN`, with `contents: write`
 for this job only. It runs in the `release` environment, which only `v*` tags
-can use. Never move a `v*` tag: the job checks that the tag still points to
+can use. Set that environment up before the first release (Settings →
+Environments → New environment `release` → Deployment branches and tags:
+Selected branches and tags → add the tag rule `v*`); GitHub would otherwise
+create it on first use without that restriction. Never move a `v*` tag: the job checks that the tag still points to
 the commit the packages were built from, and fails otherwise. To fix an RC,
 tag the next one.
 

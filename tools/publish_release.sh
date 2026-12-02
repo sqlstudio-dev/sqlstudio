@@ -30,13 +30,15 @@
 #   --run-url URL      link to the CI run, for the release notes
 #   --sha SHA          the commit the packages were built from; the tag must
 #                      still point to it (default: $GITHUB_SHA)
+#   --released LIST    the tags that have a published release, for the notes
+#                      (default: read from --repo; with --dry-run, every tag)
 #   --dry-run          collect the files and write the notes, but do not
 #                      call GitHub
 #   -h, --help         show this help message
 #
 # Environment: GH_TOKEN with contents: write on --repo (not needed for
-# --dry-run). The release notes list the commits since the previous tag, so
-# the checkout needs the tags and their history (fetch-depth: 0).
+# --dry-run). The release notes list the commits since the previous published
+# release, so the checkout needs the tags and their history (fetch-depth: 0).
 #
 set -euo pipefail
 export LC_ALL=C     # stable file order in SHA256SUMS and the notes
@@ -44,6 +46,7 @@ export LC_ALL=C     # stable file order in SHA256SUMS and the notes
 usage() { sed -n '/^# Usage:/,/^# Environment:/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 
 tag="" repo="" packages="" distros="" out="" dry_run=0 run_url="" sha="${GITHUB_SHA:-}"
+released="" released_given=0
 source_url="${GITHUB_SERVER_URL:-https://github.com}/${GITHUB_REPOSITORY:-}"
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -55,6 +58,7 @@ while [[ $# -gt 0 ]]; do
         --source-url) source_url="${2:?--source-url needs a value}"; shift 2 ;;
         --run-url)    run_url="${2:?--run-url needs a value}"; shift 2 ;;
         --sha)        sha="${2:?--sha needs a value}"; shift 2 ;;
+        --released)   released="${2?--released needs a value}"; released_given=1; shift 2 ;;
         --dry-run)    dry_run=1; shift ;;
         -h|--help)    usage 0 ;;
         *) echo "Unknown option: $1" >&2; usage 1 >&2 ;;
@@ -136,8 +140,12 @@ done
 checksum() {
     if command -v sha256sum >/dev/null 2>&1; then sha256sum "$@"; else shasum -a 256 "$@"; fi
 }
-(cd "${out}" && for f in *; do checksum "$f"; done) > "${out}.sums"
-mv "${out}.sums" "${out}/SHA256SUMS"
+# Working files live in a directory of their own, never next to --out, so no
+# file of the caller is overwritten.
+work="$(mktemp -d)"
+trap 'rm -rf "${work}"' EXIT
+(cd "${out}" && for f in *; do checksum "$f"; done) > "${work}/SHA256SUMS"
+mv "${work}/SHA256SUMS" "${out}/SHA256SUMS"
 echo "Collected ${#sources[@]} packages in ${out}:"
 (cd "${out}" && cat SHA256SUMS)
 
@@ -145,17 +153,39 @@ echo "Collected ${#sources[@]} packages in ${out}:"
 # The previous release: for an RC the tag just below it (an earlier RC or a
 # release), for a release the previous release, so its notes cover all RCs.
 # Only release tags that the new tag contains count: a hotfix tagged on an
-# older release branch is not part of the next release's history.
+# older release branch is not part of the next release's history. Only tags
+# with a published release count: a tag whose release is a draft, failed or
+# was deleted never reached anyone, so the notes go back to the last version
+# people could download. Drafts are left out of the list.
+released_all=0
+if [[ ${released_given} -eq 0 ]]; then
+    if [[ ${dry_run} -eq 1 ]]; then
+        released_all=1
+        echo "Dry run: every release tag counts as published (see --released)"
+    else
+        released="$(gh api --paginate "repos/${repo}/releases?per_page=100" \
+            --jq '.[] | select(.draft == false) | .tag_name')" ||
+            fail "Could not list the releases of ${repo}"
+    fi
+fi
+released="$(tr -s '[:space:]' '\n' <<<"${released}")"
+is_released() { [[ ${released_all} -eq 1 ]] || grep -qxF -- "$1" <<<"${released}"; }
+
+# Read the tags first: a failure inside the loop's input would go unnoticed
+# and give notes without the changes.
+tags="$(git -c versionsort.suffix=-rc tag -l 'v*' --merged "${tag}" --sort=-v:refname)" ||
+    fail "Could not list the tags in the history of ${tag}"
 previous=""
 while IFS= read -r t; do
     [[ "${t}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc[1-9][0-9]*)?$ ]] || continue
     [[ "${t}" == "${tag}" ]] && { previous="."; continue; }
     [[ "${previous}" == "." ]] || continue
+    is_released "${t}" || continue
     if [[ -n "${rc}" || "${t}" != *-rc* ]]; then previous="${t}"; break; fi
-done < <(git -c versionsort.suffix=-rc tag -l 'v*' --merged "${tag}" --sort=-v:refname)
+done <<<"${tags}"
 [[ "${previous}" != "." ]] || previous=""
 
-notes="${out}.notes.md"
+notes="${work}/notes.md"
 {
     if [[ -n "${rc}" ]]; then
         echo "Release candidate **${file_version}** of SQL Studio, for testing. It is not the final release."
@@ -172,7 +202,8 @@ notes="${out}.notes.md"
         echo
         echo "Full list: ${source_url}/compare/${previous}...${tag}"
     else
-        echo "No earlier release tag in this history. History: ${source_url}/commits/${tag}"
+        kind="final release"; [[ -z "${rc}" ]] || kind="release"
+        echo "No earlier published ${kind} in this history. History: ${source_url}/commits/${tag}"
     fi
     echo
     echo "## Files"
@@ -194,7 +225,6 @@ notes="${out}.notes.md"
     echo
     echo "Check a download with \`sha256sum -c SHA256SUMS --ignore-missing\`."
 } > "${notes}"
-echo "Release notes: ${notes}"
 
 if [[ ${dry_run} -eq 1 ]]; then
     echo "Dry run: not publishing ${tag} to ${repo}"
