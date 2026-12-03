@@ -1,0 +1,3538 @@
+[33mcommit 49609f0b7a43f06c543ae1c122f46f3ea5fb82ef[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mfeatures/endless-editor[m[33m)[m
+Author: Marcin Marek <marcin@dev4fun.net>
+Date:   Wed Dec 2 22:38:33 2026 +0100
+
+    build(endless-editor): adapt build.ps1 and add VS Code desktop debugging
+    
+    Replace the build script inherited from mstitch (Go engine, licensing
+    helper, desktop-bundle marker, coverage) with one for this project.
+    
+    - build.ps1: targets All, React (alias Web), Native, Backend (create
+      backend/.venv and install requirements), Test (web typecheck and
+      tests, backend unittest, Windows host tests) and Stop; -Start also
+      starts the FastAPI backend. scripts/build.ps1 forwards to it so the
+      documented commands keep working.
+    - scripts/stop-dev.ps1: stop only this workspace's native host, Vite
+      server and uvicorn backend (process trees); -WhatIf lists them.
+      VS Code's Python language servers on the same venv are left alone.
+    - scripts/debug-desktop.ps1: prepare and wait steps for VS Code.
+    - scripts/start-dev.ps1: use one dev server port (5173); the host was
+      pointed at 5174 while Vite started on 5173.
+    - .vscode: compound "Endless Control: debug desktop" launching the
+      backend under debugpy, Vite, the Windows host (coreclr) and attaching
+      to WebView2; build, test and stop tasks; extension recommendations.
+    - README: document desktop debugging and the new build targets.
+
+[33mcommit 937247a996faa18d7f2cd326066994ffae35a306[m
+Author: Marcin Marek <marcin@dev4fun.net>
+Date:   Wed Dec 2 22:09:49 2026 +0100
+
+    feat(endless-editor): harden native hosts and remember window geometry
+    
+    Bring the Windows, macOS and Linux hosts in line with the mstitch hosts,
+    except for the parts that need its native helper or a page-to-host bridge.
+    
+    - Restrict the web view to the trusted page: the packaged bundle or a
+      localhost-only ENDLESS_CONTROL_WEB_URL. Other navigation is blocked;
+      https links and new-window requests open in the system browser.
+    - Save the main window's place, size and maximized/full-screen state to
+      the mainWindow section of workspace.json and restore it on launch,
+      moving windows from disconnected displays onto a remaining one
+      (Linux keeps size and state only, as GTK 4 cannot position windows).
+    - Match the native chrome to the app's dark theme (dark title bar and
+      web view background) to avoid a white flash on load.
+    - Split the macOS host into AppDelegate.swift and HostSettings.swift;
+      add Info.plist and a Linux .desktop entry.
+    - Add hosts/windows.tests with geometry and workspace.json tests.
+    - Document host behavior and settings locations in the README.
+
+[33mcommit 965d24eef024c14187583d472447b88b20dac273[m
+Author: Marcin Marek <marcin@dev4fun.net>
+Date:   Wed Nov 4 19:56:25 2026 +0100
+
+    build fixes
+
+[33mcommit d7f3f092ffe51d4f879df3d365566ccf4a92f040[m
+Author: Marcin Marek <marcin@dev4fun.net>
+Date:   Thu Oct 29 18:49:25 2026 +0100
+
+    feat(endless-editor): add loading skeletons and progress indicators
+
+[33mcommit 4fda7151bdea19a74d39e999a2fe004f38a11e02[m
+Author: Marcin Marek <marcin@dev4fun.net>
+Date:   Thu Oct 29 17:05:50 2026 +0100
+
+    feat(endless-editor): add QuestDB connector and time-series database logos
+    
+    - Add QuestDB PGWire connections using psycopg with UTC timestamp handling.
+    - Support incremental polling, native time bucketing, grouped aggregation,
+      and query cancellation.
+    - Extract shared PGWire transport and metadata handling for PostgreSQL
+      and QuestDB connectors.
+    - Add QuestDB to the connection dialog with port 8812 and qdb defaults.
+    - Add QuestDB, InfluxDB, TimescaleDB, and ClickHouse tile logos.
+    - Document QuestDB setup and sample time-series queries.
+    - Add connector, live integration, connection dialog, and logo tests.
+    
+    Validation: 26 backend tests and 33 targeted frontend tests passed;
+    TypeScript and production build passed. Verified charts, polling,
+    aggregation, statistics, and session cleanup against live QuestDB 10.1.
+
+[33mcommit c1270b80c012ba6d40b090eef6b1299b7110768f[m
+Author: Marcin Marek <marcin@dev4fun.net>
+Date:   Thu Oct 29 15:27:15 2026 +0100
+
+    add watermarks and docker to real time db
+
+[33mcommit bc83c03700c3f1c4799a2872e120f3fa7ce06715[m
+Author: Marcin Marek <marcin@dev4fun.net>
+Date:   Thu Oct 29 11:07:40 2026 +0100
+
+    feat(endless-editor): add time-series visualization and live query polling
+    
+    - Add Data Grid, Time Series, Statistics, and Visualize result tabs.
+    - Detect timestamp, numeric, and grouping columns with manual mapping overrides.
+    - Integrate uPlot charts with multiple series, dual axes, zoom, pan,
+      interactive legends, fullscreen, and PNG export.
+    - Add line, area, bar, scatter, and histogram visualizations.
+    - Show per-series statistics and latest-value KPI cards.
+    - Implement configurable polling with incremental and full-window fetching,
+      overlap prevention, bounded retention, and lifecycle cleanup.
+    - Preserve chart data on refresh failures and pause after repeated errors.
+    - Extend connector plugins with optional visualization capabilities,
+      column kinds, dialect-specific time bucketing, and query cancellation.
+    - Add MySQL/MariaDB and PostgreSQL adapters without claiming native streaming.
+    - Add min/max and LTTB downsampling and persist visualization preferences.
+    - Document plugin integration, configuration, and current limitations.
+    
+    Validation: 16 backend tests and 34 frontend tests passed; type-check and
+    production build succeeded. Verified charts, polling, aggregation, and
+    connection cleanup against live MySQL 8.0.
+
+[33mcommit 6d1f06ec5822c58322e3f8110110a23cae05c2d3[m
+Merge: d947befa 9179e8a8
+Author: Marcin Marek <marcin@dev4fun.net>
+Date:   Thu Oct 29 10:19:41 2026 +0100
+
+    Merge branch 'master' into features/endless-editor
+
+[33mcommit 9179e8a8bc259361803a9f68bfa6b11ecdf3445d[m[33m ([m[1;32mmaster[m[33m, [m[1;32mdevelop[m[33m)[m
+Merge: 618fded9 da7e9123
+Author: marcinm1980 <51244403+marcinm1980@users.noreply.github.com>
+Date:   Thu Oct 29 10:17:48 2026 +0100
+
+    Make SQL Studio’s Windows UI consistently follow the selected Light, Dark, or System theme. Improve text sizing and layout, and fix startup rendering issues that previously required resizing or switching tabs.
+    
+    # Summary
+    
+    Make SQL Studio’s Windows UI consistently follow the selected Light, Dark, or System theme. Improve text sizing and layout, and fix startup rendering issues that previously required resizing or switching tabs.
+    
+    ## Changes
+    
+    ### Theme consistency
+    
+    - Apply the shared palette to nested and dynamically created controls, including panels, buttons, text fields, grids, trees, toolbars, and tabs.
+    - Improve selection, hover, pressed, and disabled-state colors.
+    - Theme connection-dialog tabs and apply matching Windows title-bar appearance.
+    - Fix focused text fields reverting to black text in dark mode.
+    - Preserve custom colors and explicit theme preferences.
+    
+    ### Layout and scaling
+    
+    - Improve DPI and application-zoom handling without compounding scaling during repeated layout or control attachment.
+    - Recalculate preferred sizes after font and caption changes.
+    - Prevent clipped labels, truncated button captions, and stretched single-line fields.
+    - Improve home-sidebar icon spacing and hit areas.
+    
+    ### Startup and stability
+    
+    - Defer handle-recreating style changes until control creation and theme notifications complete, preventing editor-opening crashes.
+    - Preserve safe main-window construction before backend initialization.
+    - Fix the home welcome message being clipped on first display by measuring its full height before painting, rather than waiting for another layout pass.
+    
+    ### Validation
+    
+    - Windows x64 Debug builds completed successfully.
+    - Managed smoke tests cover theme switching, connection-dialog layout, scaling, and main-window startup.
+    - Native tests cover palette contrast, color persistence, sidebar geometry, and welcome layout.
+    - The welcome regression reproduces the original 100 px initial height versus 328 px required height and now verifies identical first/subsequent renders at three widths using image and native Windows Cairo surfaces.
+    - All 8 focused native tests passed after the welcome fix.
+    
+    ### Known limitations
+    
+    Legacy native scrollbars, popup borders, and system dialogs may still follow OS rendering. Automated DPI checks simulate metric changes; physical per-monitor transitions remain a manual validation step.
+
+[33mcommit d947befa9c41411fb59f42cc278c5b9ae0f73cd4[m
+Author: Marcin Marek <marcin@dev4fun.net>
+Date:   Thu Oct 29 10:07:16 2026 +0100
+
+    feat(endless-editor): add connection manager and database connector plugins
+    
+    - Align the editor with the Visual Studio dark palette.
+    - Add grouped connection tiles with database-specific logo watermarks.
+    - Add dialogs for creating connections and entering session passwords.
+    - Discover MySQL and PostgreSQL connector plugins at backend startup.
+    - Persist connection profiles in connection.json without passwords.
+    - Import SqlStudio/Workbench connections.xml with duplicate detection.
+    - Route database sessions and SQL execution through connector plugins.
+    - Add connection and plugin API endpoints, tests, and documentation.
+    
+    Validation: 12 backend tests and 11 frontend tests passed; production
+    build succeeded.
+
+[33mcommit d88601bf9723b2c97b16a399f0e56a87725459c3[m
+Merge: 35edb3c7 618fded9
+Author: Marcin Marek <marcin@dev4fun.net>
+Date:   Thu Oct 29 08:26:40 2026 +0100
+
+    Merge branch 'master' into features/endless-editor
+
+[33mcommit da7e91236dc259ad5b4be0305afbfb4ed48df424[m
+Merge: eebb9c8a 325f710a
+Author: marcinm1980 <51244403+marcinm1980@users.noreply.github.com>
+Date:   Wed Oct 28 22:59:20 2026 +0100
+
+    Merge pull request #27 from sqlstudio-dev/users/marcinm/build-folder-cleaning
+    
+    build: fix 3rd-party dispatcher and reorganize platform build files
+
+[33mcommit 325f710a8da6c1ccc1f0821d575320bf316a3f87[m
+Merge: c6b6706a 54c2f7bd
+Author: marcinm1980 <51244403+marcinm1980@users.noreply.github.com>
+Date:   Wed Oct 28 22:58:53 2026 +0100
+
+    Merge pull request #28 from sqlstudio-dev/users/marcinm/build-folder-cleaning-2
+    
+    format: add run-clang-format.ps1 with --fix-format; skip all source folders for now
+
+[33mcommit 54c2f7bd23e29ce37968a5956e96902c8356616a[m[33m ([m[1;32musers/marcinm/build-folder-cleaning-2[m[33m)[m
+Author: Marcin Marek <marcin@dev4fun.net>
+Date:   Wed Oct 28 22:55:28 2026 +0100
+
+    format: add run-clang-format.ps1 with --fix-format; skip all source folders for now
+    
+    Add run-clang-format.ps1 in the repository root, next to .clang-format.
+    It runs tools/check_format.py, the same check CI uses, with the pinned
+    clang-format 20.1.8. It uses a matching clang-format from PATH if there is
+    one; otherwise it installs that version into a cached virtual environment
+    (%LOCALAPPDATA%/sqlstudio/clang-format-<version>, or ~/.cache on
+    Linux/macOS) on first use and reuses it after that.
+    
+    Extend tools/check_format.py:
+    - --all: check every tracked file that is not in .clang-format-ignore,
+      instead of only files changed since a base.
+    - --fix-format (alias --fix): reformat the selected files in place with
+      clang-format -i instead of only reporting violations.
+    - Pass files to clang-format in batches of 50 instead of one process per
+      file.
+    - Reject --all combined with --base.
+    The CI invocation (--base "$BASE_SHA") behaves as before.
+    
+    The script accepts both PowerShell-style options (-Base, -All,
+    -Fix/-FixFormat, -ClangFormat) and GNU-style ones (--base REF, --all,
+    --fix-format, --clang-format PATH). Unknown options and missing values
+    fail with a clear error.
+    
+    Temporarily exclude all maintained source folders in .clang-format-ignore
+    (backend, frontend, library, modules, plugins, res, testing, tools), so
+    the format check passes until the codebase has been reformatted. Remove a
+    folder's line to enforce formatting there again.
+    
+    Rename set_wb_version to set_version (contents unchanged).
+    
+    Document the script, the new options and the temporary exclusions in
+    CONTRIBUTING.md.
+
+[33mcommit c6b6706a97818f390c7c2da6e3383b0696df9286[m[33m ([m[1;32musers/marcinm/build-folder-cleaning[m[33m)[m
+Author: Marcin Marek <marcin@dev4fun.net>
+Date:   Wed Oct 28 22:27:54 2026 +0100
+
+    build: fix 3rd-party dispatcher and reorganize platform build files
+    
+    Fix line 2 of build/build_3rdparty.sh, which said `qset` instead of `set`.
+    Strict mode (`set -euo pipefail`) was never enabled, and every run printed
+    "qset: command not found". The bug came in with e663df0.
+    
+    Move platform-specific files into their platform folders, so the top level
+    of build/ keeps only cross-platform scripts:
+    - build/mac/: fixup_dylib_paths.sh, fixup_python_paths.sh
+    - build/linux/: sql-studio.spec.in, sql-studio-community.mime,
+      sql-studio-community.sharedmimeinfo
+    
+    Remove obsolete scripts:
+    - build/make_dmg.sh: legacy x86_64 template-DMG flow that nothing
+      referenced; CI uses build/mac/make_dmg.sh.
+    - build/compile-studio.ps1: duplicate of build/windows/compile.ps1, which
+      CI uses and which supports more actions and options.
+    
+    Update references in CMakeLists.txt (MIME install paths),
+    SqlStudio.xcodeproj (fixup script paths), set_wb_version (spec path),
+    .gitignore (generated spec path), the build.yml comment, and README.md,
+    which now points Windows builds to build/windows/compile.ps1.
+
+[33mcommit 618fded925373c9d9e634d10a8435404f3a475a2[m
+Merge: 5927f92c 705acd27
+Author: tomcius <66912681+tomcius@users.noreply.github.com>
+Date:   Wed Oct 28 22:25:42 2026 +0100
+
+    Merge pull request #23 from tomcius/ci/issue-20-followups
+    
+    CI: check TLS and supported-OS detection in the Linux package tests
+
+[33mcommit eb9dc071652e4b4174db55ec5b31c6e209ed52ca[m[33m ([m[1;32musers/marcinm/theming-dark-windows[m[33m)[m
+Author: Marcin Marek <marcin@dev4fun.net>
+Date:   Wed Oct 28 21:37:16 2026 +0100
+
+    home screen fixes
+
+[33mcommit dbf2bc56a4259a1117c4ed63767a7bba8ab65153[m
+Author: Marcin Marek <marcin@dev4fun.net>
+Date:   Wed Oct 28 20:48:35 2026 +0100
+
+    Reapply "Extend MySQL grammar compatibility and recognize MySQL 26.10"
+    
+    This reverts commit d6694818154f8a3b836fd27ea64694490f6f08e4.
+
+[33mcommit eebb9c8a810ab41cc0a6f8182957865d566e3256[m
+Author: Marcin Marek <marcin@dev4fun.net>
+Date:   Wed Oct 28 20:45:43 2026 +0100
+
+    fixed crash when open "code completion"
+
+[33mcommit d6694818154f8a3b836fd27ea64694490f6f08e4[m
+Author: Marcin Marek <marcin@dev4fun.net>
+Date:   Wed Oct 28 16:29:02 2026 +0100
+
+    Revert "Extend MySQL grammar compatibility and recognize MySQL 26.10"
+    
+    This reverts commit b0c37a370ef6c13682208d561852f90500c7dfd3, reversing
+    changes made to 50d62e2efc9298cfc4df3137991b23c643089530.
+
+[33mcommit f6d7c3fb228a2bc14d512a86a7ab7b0bca02c9e0[m
+Author: Marcin Marek <marcin@dev4fun.net>
+Date:   Wed Oct 28 16:26:20 2026 +0100
+
+    layout fixes - text size and colrs
+
+[33mcommit 16aca168b18dfe7b1ac80b1f280a70a9d8358e0e[m
+Author: Marcin Marek <marcin@dev4fun.net>
+Date:   Tue Oct 27 22:12:37 2026 +0100
+
+    fixed colors in another controls
+
+[33mcommit 15222506488414a3040323126d2e58dcbc53fe0e[m
+Author: Marcin Marek <marcin@dev4fun.net>
+Date:   Tue Oct 27 14:03:55 2026 +0100
+
+    fixed system colors part 1
+
+[33mcommit 705acd2769eccb0f88fdab4d02aefa39a00c891d[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Tue Oct 27 11:07:04 2026 +0100
+
+    CI: check TLS and supported-OS detection in the Linux package tests
+    
+    - Test package: connect the bundled mysql client to a MySQL 8.4 service
+      over TLS. On distros with OpenSSL 4 the client library uses the
+      bundled OpenSSL 3, which only a real handshake exercises.
+    - Smoke test: fail when the application logs that the OS is not on its
+      supported list. The warning dialog has no window title without a
+      window manager, so check wb.log.
+    - README, CONTRIBUTING: list Ubuntu 22.04, 24.04, 26.04, 26.10 and
+      Debian 12, 13, and describe the new checks.
+    - build.yml: mention libpython 3.14 from Ubuntu 26.x.
+    
+    Refs #20
+    
+    Co-Authored-By: Claude <noreply@anthropic.com>
+
+[33mcommit f6b16377659fdbb44fa18a9da3d308b90f27c8c9[m
+Merge: d441e047 8e87a464
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Tue Oct 27 09:59:47 2026 +0100
+
+    Merge branch 'ci/debian-supported-os' into ci/issue-20-followups
+    
+    # Conflicts:
+    #       testing/test-suite/tests/backend/wbprivate/studio/wb_module_specs.cpp
+
+[33mcommit 8e87a46483a059e0dfb979a07dbfb2aca5bd8a44[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Mon Oct 26 09:26:15 2026 +0100
+
+    Add Debian 12 and 13 to the supported OS list
+    
+    CI builds packages for both, but the app warned that they were
+    unsupported. lsb_release reports only the major version ("Debian 12"),
+    so the entries also cover the LTS phase. Debian 10 and 11 are no longer
+    supported; update the tests to match.
+    
+    Refs #20
+    
+    Co-Authored-By: Claude <noreply@anthropic.com>
+
+[33mcommit 5d1087cfe0942f44ab86337661b9a32a866b1980[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Mon Oct 26 09:27:14 2026 +0100
+
+    Apply clang-format to wb_module.cpp and wb_module_specs.cpp
+    
+    The format check covers whole changed files, and both files had
+    violations from before this branch. Whitespace and line wrapping only.
+    
+    Co-Authored-By: Claude <noreply@anthropic.com>
+
+[33mcommit d441e047f93bfc32126d8c702abe089ec4156b8f[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Mon Oct 26 08:04:57 2026 +0100
+
+    Apply clang-format to wb_module.cpp and wb_module_specs.cpp
+    
+    The format check covers whole changed files, and both files had
+    violations from before this branch. Whitespace and line wrapping only.
+    
+    Co-Authored-By: Claude <noreply@anthropic.com>
+
+[33mcommit bdafd177a8dfcb817bba258b919d70c6d3639ec5[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Mon Oct 26 08:02:47 2026 +0100
+
+    Add Ubuntu 22.04 and 24.04 to the supported OS list
+    
+    CI builds packages for both, but the app warned that they were
+    unsupported. Update the Ubuntu expectations in the tests to match the
+    list: 22.04, 24.04, 26.04 and 26.10 are supported, the interim releases
+    in between are not.
+    
+    Refs #20
+    
+    Co-Authored-By: Claude <noreply@anthropic.com>
+
+[33mcommit 840e3033461c32a529d971e6d92cb6e320130f05[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Fri Oct 23 14:26:31 2026 +0200
+
+    Linux: don't depend on distro packages for libraries the .deb bundles
+    
+    dpkg-shlibdeps maps a bundled library to the distro package that ships
+    the same SONAME when one is installed, so the Ubuntu 26.10 package
+    depended on libssl3t64 although it ships OpenSSL 3 itself. Drop such
+    dependencies and log each one.
+    
+    Refs #20
+    
+    Co-Authored-By: Claude <noreply@anthropic.com>
+
+[33mcommit 65495115d22a04488651f5100291962c10488f56[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Fri Oct 23 13:38:39 2026 +0200
+
+    Linux: build MySQL against a bundled OpenSSL 3 where the system has OpenSSL 4
+    
+    MySQL 8.0 rejects OpenSSL 4 ("Not a supported openssl version"), which
+    Ubuntu 26.10 ships. On such systems build OpenSSL 3.5 into its own prefix
+    in the bundle, point mysql-server and connector-cpp at it, and ship only
+    libssl.so.3 / libcrypto.so.3 so the application and other libraries keep
+    using the system OpenSSL. Other distros are unchanged.
+    
+    Refs #20
+    
+    Co-Authored-By: Claude <noreply@anthropic.com>
+
+[33mcommit 675c80aabf560b00687e7dd042690b4e32293c65[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Fri Oct 23 11:39:34 2026 +0200
+
+    CI: add Ubuntu 26.04 LTS and 26.10 Linux builds
+    
+    Refs #20
+    
+    Co-Authored-By: Claude <noreply@anthropic.com>
+
+[33mcommit 5927f92cd530d7414f7545fa20231e882cbb5488[m
+Merge: b0c37a37 a2f33dda
+Author: tomcius <66912681+tomcius@users.noreply.github.com>
+Date:   Thu Oct 22 20:37:32 2026 +0200
+
+    Merge pull request #19 from tomcius/ci/macos-openssl3
+    
+    CI: build MySQL against Homebrew OpenSSL 3 on macOS
+
+[33mcommit a2f33dda6e50a05f3b70db09c6472d5d74d9d3f7[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Thu Oct 22 18:20:13 2026 +0200
+
+    CI: build MySQL against Homebrew OpenSSL 3 on macOS
+    
+    WITH_SSL=system let CMake pick up OpenSSL 4 from the runner's Homebrew,
+    which MySQL 8.0.42 rejects ("Not a supported openssl version"). Point
+    mysql-server and connector-cpp at openssl@3 explicitly, matching the
+    libraries the app bundle ships.
+    
+    Co-Authored-By: Claude <noreply@anthropic.com>
+
+[33mcommit b0c37a370ef6c13682208d561852f90500c7dfd3[m
+Merge: 50d62e2e c07b89d4
+Author: marcinm1980 <51244403+marcinm1980@users.noreply.github.com>
+Date:   Wed Oct 21 07:09:38 2026 +0200
+
+    Extend MySQL grammar compatibility and recognize MySQL 26.10
+    
+    Extend MySQL grammar compatibility and recognize MySQL 26.10
+
+[33mcommit c07b89d4a5ccdc6db61831eea40e8fc4b33cc78c[m
+Author: Marcin Marek <marcin@dev4fun.net>
+Date:   Tue Oct 20 20:33:33 2026 +0200
+
+    Add incremental MySQL grammar support and recognize 26.10
+    
+    Extend ANTLR grammar for INTERSECT/EXCEPT, JSON_VALUE, and modern
+    replication statements with version-specific availability checks.
+    
+    Synchronize keyword tables, highlighting, identifier quoting, and
+    contextual help. Recognize MySQL 26.10 in C++ and Python version checks.
+    
+    Add compatibility tests and document supported syntax and limitations.
+
+[33mcommit 0e7dab0dbffdc437cd0c41f673d31291b83810e0[m
+Author: Marcin Marek <marcin@dev4fun.net>
+Date:   Tue Oct 20 14:17:58 2026 +0200
+
+    add latest database support
+
+[33mcommit 50d62e2efc9298cfc4df3137991b23c643089530[m
+Merge: a9eb0f31 e9954e7c
+Author: marcinm1980 <51244403+marcinm1980@users.noreply.github.com>
+Date:   Tue Oct 20 09:42:04 2026 +0200
+
+    Merge pull request #17 from sqlstudio-dev/develop
+    
+    Develop
+
+[33mcommit e9954e7cc8c6586073614640a9a24c3e7ed14aa1[m
+Merge: d1a1ab11 992e0307
+Author: marcinm1980 <51244403+marcinm1980@users.noreply.github.com>
+Date:   Tue Oct 20 09:41:12 2026 +0200
+
+    Merge pull request #16 from sqlstudio-dev/users/marcinm/add-support-for-new-servers-#9
+    
+    Users/marcinm/add support for new servers #9
+
+[33mcommit 992e030722d593943df37c4b10e359976cc53443[m
+Author: Marcin Marek <marcin@dev4fun.net>
+Date:   Sun Oct 18 10:55:58 2026 +0200
+
+    fix canvas display problem on linux
+
+[33mcommit 7ad1fcd0763a9946941e3700db2d4a553da726d4[m
+Author: Marcin Marek <marcin@dev4fun.net>
+Date:   Sun Oct 18 10:04:47 2026 +0200
+
+    some build and debug improvement
+
+[33mcommit 910358b870c84ecab08a8723a1aa043b1d849c34[m
+Author: Marcin Marek <marcin@dev4fun.net>
+Date:   Sun Oct 18 08:29:33 2026 +0200
+
+    Fix Python compatibility and GRT dictionary iterator crashes
+    
+    Replace removed pipes.quote with shlex.quote so WbAdmin loads on
+    Python 3.13 and later.
+    
+    Replace the GRT dictionary iterator with a snapshot iterator to avoid
+    invalid memory deletion. Add regression tests for iteration and lifetime.
+    
+    Update the supported operating system list.
+
+[33mcommit e663df09a6b0bcacbb83ccce539a97c3e5edcddc[m
+Author: Marcin Marek <marcin@dev4fun.net>
+Date:   Sat Oct 17 22:31:59 2026 +0200
+
+    linux build fixes on ubuntu 26.04
+
+[33mcommit d1a1ab114a07f99128dbd13f143564baff9dd732[m
+Author: Marcin Marek <marcin@dev4fun.net>
+Date:   Sat Oct 17 18:51:17 2026 +0200
+
+    update gitignore
+
+[33mcommit a9eb0f31516c0a4d746ff9af7617c5e72508148b[m
+Merge: 6c0311ad e6ab221a
+Author: marcinm1980 <51244403+marcinm1980@users.noreply.github.com>
+Date:   Sat Oct 17 13:46:37 2026 +0200
+
+    Merge pull request #15 from sqlstudio-dev/develop
+    
+    Develop
+
+[33mcommit 6c0311ad9510483b1b55e8b5127a0817dddf2346[m
+Merge: fd10c854 a2e7b667
+Author: marcinm1980 <51244403+marcinm1980@users.noreply.github.com>
+Date:   Sat Oct 17 13:45:39 2026 +0200
+
+    Merge pull request #14 from sqlstudio-dev/users/marcinm1980-patch1
+    
+    update links in md file
+
+[33mcommit e6ab221ab36fac4db2f8f55a50e1f28e01f1febe[m
+Merge: fd10c854 0a6234a2
+Author: marcinm1980 <51244403+marcinm1980@users.noreply.github.com>
+Date:   Sat Oct 17 13:03:50 2026 +0200
+
+    Merge pull request #13 from tomcius/ci/windows
+    
+    CI: build, package and test SqlStudio for Windows x64
+
+[33mcommit a2e7b667e412635209d541824c4af2730996fe57[m
+Author: marcinm1980 <51244403+marcinm1980@users.noreply.github.com>
+Date:   Sat Oct 17 12:56:30 2026 +0200
+
+    update links in md file
+
+[33mcommit 0a6234a2dd5e4f9263a6307e0cffc05ad20fdfc6[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Fri Oct 16 14:16:38 2026 +0200
+
+    CI: build, package and test SqlStudio for Windows x64
+    
+    The windows job builds the 3rd-party bundle (cached), pyodbc and the
+    app on windows-2025, checks the DLL imports and the Python modules, and
+    packages a portable .zip and an .msi. The libraries and the app are
+    built with the v143 toolset: v145 (MSVC 14.51) emits ldftn with a null
+    token in the C++/CLI boost::function constructors, and the app fails
+    at startup with "Bad method token". The image has no ATL for v143, so
+    the job installs it first.
+    
+    The .msi build accepts the WiX 7 EULA (Open Source Maintenance Fee
+    terms) with -p:AcceptEula=wix7.
+    
+    The windows-package-test job unpacks the .zip on a fresh runner with
+    the runner's Python taken off PATH, checks the DLL imports and Python
+    modules and runs the smoke test; then it installs the .msi silently,
+    checks the Start menu shortcut, runs the smoke test on the installed
+    copy and checks that an uninstall leaves nothing behind.
+    
+    INSTALL describes the Windows build the way CI runs it, and
+    CONTRIBUTING.md the Windows jobs.
+
+[33mcommit 0966fd01785c3fd6a7c7f22f5b20c2173b8f1ac9[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Fri Oct 16 14:16:38 2026 +0200
+
+    Windows: build the .msi from the staged distribution
+    
+    The hand-written WiX file list no longer matched the build (renamed
+    libraries, removed plugins, about 25 new files). It now keeps only the
+    components that need hand-authored entries (SqlStudio.exe with its file
+    associations, the Start menu shortcut, README and license) and harvests
+    the rest of the staged distribution with a Files element. The payload
+    ships the Visual C++ runtime, so the VC++ 2019 Redistributable launch
+    condition is dropped.
+    
+    Fixes in the existing installer:
+    - The managed custom actions never started (SFXCA: Failed to get
+      requested CLR info, 0x80131700): CustomAction.config was not copied
+      next to the DLL, so it was not packed into MySQLCA.CA.dll.
+    - Python 3 keeps byte code in __pycache__ folders, which the *.pyc
+      cleanup does not cover, so an uninstall left the installation
+      directory behind. DeletePycacheFolders removes them before RemoveFiles.
+    - The old-install cleanup ran without an old install and resolved the
+      relative paths 'python' and 'utilities' against the custom action's
+      working directory; it now runs only when OLDINSTALLDIR is set.
+    - ProgramMenuFolder is a StandardDirectory (WIX5437).
+
+[33mcommit c4d39ccb0e5e06b5c3237595c7c6d7d54e9ade16[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Fri Oct 16 14:16:38 2026 +0200
+
+    Windows: package the build as a portable .zip and smoke-test it
+    
+    make_zip.ps1 replaces MakeZip.bat. It copies the build output without
+    by-products, adds the Visual C++ runtime next to SqlStudio.exe so the
+    .zip runs without the VC++ Redistributable, byte-compiles the Python
+    sources as a syntax check and writes a .sha256 next to the .zip.
+    
+    smoke_test.ps1 starts the app, waits for its main window and checks
+    that it keeps running without Python errors.
+
+[33mcommit a4907ed7b809a23f9eeb5749f090d332294e1701[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Fri Oct 16 14:16:38 2026 +0200
+
+    Windows: build the 3rd-party bundle, pyodbc and the whole solution
+    
+    - build_3rdparty.ps1: download MySQL sources from the cdn.mysql.com
+      archive, fall back to snapshot.debian.org for cairo, fetch only the
+      glib subproject before patching it, stage the MySQL client headers
+      that mysql_com.h includes, and take a -PlatformToolset so every
+      library (CMake, nmake and meson builds alike) uses the toolset the
+      app is built with.
+    - compile.ps1: build the whole solution; the SqlStudio target alone
+      built 22 of the 49 projects and left out the GRT modules, plugins,
+      Scintilla and the helpers.
+    - build_pyodbc.ps1: compile pyodbc for the migration plugins against
+      the bundle's Python and the Windows ODBC driver manager.
+    - check_dll_deps.ps1: check that every DLL a binary imports can be
+      found, optionally requiring an app-local Visual C++ runtime.
+    - PrepareOutputDir.ps1: ship README.md and License.txt, CPython's
+      OpenSSL DLLs (ssl and hashlib need them), and leave out CPython's
+      test modules and _tkinter, whose DLLs are not shipped.
+
+[33mcommit fd10c8543cc590447f39ebec17bcb6745028aacb[m
+Merge: 3b329a46 630a136c
+Author: marcinm1980 <51244403+marcinm1980@users.noreply.github.com>
+Date:   Wed Oct 14 16:13:06 2026 +0200
+
+    Merge pull request #12 from marcinm1980/develop
+    
+    Develop
+
+[33mcommit 630a136cd332af1d53dcac54325b7218b181c784[m
+Merge: c25f360b e8a1a7d5
+Author: marcinm1980 <51244403+marcinm1980@users.noreply.github.com>
+Date:   Wed Oct 14 16:12:10 2026 +0200
+
+    Merge pull request #11 from tomcius/ci/cleanup
+    
+    CI: daily cleanup of pull request caches and artifacts
+
+[33mcommit c25f360b95a542cf21e0ac59ac261f5d09ebac56[m
+Merge: d174f800 2856c5a6
+Author: marcinm1980 <51244403+marcinm1980@users.noreply.github.com>
+Date:   Wed Oct 14 16:11:50 2026 +0200
+
+    Merge pull request #10 from tomcius/ci/macos-build
+    
+    CI: build, package and test SqlStudio for macOS (Apple Silicon)
+
+[33mcommit d174f8000b7f02b0211d24efc22acbe078991d59[m
+Merge: 1ad30006 99c30e05
+Author: marcinm1980 <51244403+marcinm1980@users.noreply.github.com>
+Date:   Wed Oct 14 16:11:28 2026 +0200
+
+    Merge pull request #7 from tomcius/ci/linux-pyodbc
+    
+    Linux: ship pyodbc built against the bundled iODBC
+
+[33mcommit e8a1a7d58622ae6bc7b59cfc57f2696345bbc97b[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Wed Oct 14 14:28:14 2026 +0200
+
+    CI: add a scheduled cleanup of pull request caches and artifacts
+
+[33mcommit 2856c5a6c1c3130d7310c0e663f4be4ff1d94102[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Tue Oct 13 19:23:01 2026 +0200
+
+    INSTALL: describe the current macOS build
+    
+    The macOS section pointed at rudix.org packages and a MySQL server
+    install. Describe the steps CI runs instead: Homebrew tools and
+    libraries, the 3rd-party bundle, prepare_3rdparty_ce.sh, xcodebuild,
+    bundle_app.py and make_dmg.sh. Ignore the build/xcode derived data
+    directory it uses.
+
+[33mcommit 363e92f0bd5e53a13413b1025749764ae4f6c5b7[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Tue Oct 13 19:23:01 2026 +0200
+
+    macOS: build the .dmg with a drag-to-Applications window
+    
+    make_dmg.sh packages SqlStudio.app with dmgbuild, which writes the window
+    layout (.DS_Store) directly instead of scripting Finder, so it works the
+    same on CI runners. The window shows build/mac/background.png (with
+    @2x for Retina) and places the app and the Applications link on the two
+    tiles it draws. dmgbuild and its two dependencies are installed into a
+    temporary virtual environment with pinned hashes.
+    
+    The package test opens the .dmg in Finder and adds a screenshot of the
+    window to the smoke test results.
+
+[33mcommit e6c079cb613a952bd35bb07ceff432609f8d6d79[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Tue Oct 13 18:07:54 2026 +0200
+
+    CI: test the macOS .dmg in a separate job, like the Linux packages
+    
+    macos-package-test installs the .dmg on a fresh runner, as a user would,
+    with Homebrew and the system-wide Python.framework hidden, so the app can
+    only use what it ships. It then checks that every library reference
+    resolves inside the app (bundle_app.py --check, new) and that the ad-hoc
+    signature is intact, imports pyodbc with the embedded Python and runs the
+    smoke test. The pyodbc check and the smoke test move there from the build
+    job. CONTRIBUTING.md describes the macOS checks.
+
+[33mcommit 9218d038dd1f5840a3e77527fcee4e21069e09ee[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Tue Oct 13 17:59:44 2026 +0200
+
+    CI: build pyodbc into the macOS app and check that it imports
+    
+    pyodbc 5.3.0 is downloaded with a pinned checksum, built by
+    prepare_3rdparty_ce.sh and imported with the app's embedded Python
+    after bundling.
+
+[33mcommit b7cbe968d85eaa296e9a4e1060b7e158a2827100[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Tue Oct 13 17:59:44 2026 +0200
+
+    macOS: build and ship pyodbc for the migration plugins
+    
+    The MSSQL, Access, Sybase and generic ODBC migration modules import
+    pyodbc, which the app did not contain. prepare_3rdparty_ce.sh now
+    compiles it (--pyodbc-sdist) against the embedded Python's headers and
+    the bundle's iODBC, as pyodbc's setup.py would, without needing a host
+    Python. iODBC 3.52 lacks the ODBC 3.8 constant pyodbc refers to; it is
+    defined to its standard value and only used when a script asks for
+    ODBC 3.8.
+    
+    The Xcode copy phase no longer copies pysqlite2 for Community builds:
+    nothing imports it.
+
+[33mcommit 2bf2d8f02b2735110218f0dce4aa097fb9cfe686[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Tue Oct 13 17:13:03 2026 +0200
+
+    CI: build, bundle and smoke-test SqlStudio.app on macOS (Apple Silicon)
+    
+    New macos job on the macos-26 runner, for macOS 26 and later:
+    3rd-party bundle (cached, keyed also on the Homebrew libraries it links),
+    3rd-party-ce from the bundle, Homebrew and the python.org Python 3.12
+    installer (checksum pinned), xcodebuild, bundle_app.py, a .dmg and the
+    smoke test. The .dmg and the smoke test results are uploaded as
+    artifacts.
+
+[33mcommit 85f21c357ae5f06f1c9cecaa9b7405d07e4fddc4[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Tue Oct 13 17:13:03 2026 +0200
+
+    macOS: add a smoke test for SqlStudio.app
+    
+    Starts the app, waits for one of its windows (counted with
+    CGWindowListCopyWindowInfo, which needs no Screen Recording permission),
+    checks that it keeps running and that its logs have no Python
+    tracebacks. A desktop screenshot is taken only in CI, never on a
+    developer's machine.
+
+[33mcommit d071bcfe0bf5e2846d41e31724c4f8a2110105e4[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Tue Oct 13 16:58:11 2026 +0200
+
+    Xcode project: copy Community libraries from 3rd-party-ce
+    
+    The copy phase took GDAL, PROJ, libssh, libzip, Connector/C++, ogrinfo,
+    ogr2ogr and libmysqlclient from 3rd-party-se, the directory of Oracle's
+    commercial edition, even for Community builds. Use 3rd-party-ce; the
+    commercial branch is unchanged.
+    
+    copySymlink now copies the file a symlink resolves to, named after the
+    library's install name, so absolute symlinks work too.
+
+[33mcommit a6beee276c576cd949ff3b3d889ba5a9c83da534[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Tue Oct 13 16:58:11 2026 +0200
+
+    macOS: add bundle_app.py to make SqlStudio.app self-contained
+    
+    After xcodebuild, binaries in the app still load libraries from Homebrew,
+    the 3rd-party bundle, the Xcode build directory and the system-wide
+    /Library/Frameworks/Python.framework. The script points every non-system
+    reference at a file inside the app (@loader_path-relative), copies
+    missing libraries into Contents/Frameworks with their dependencies, signs
+    modified files again ad hoc and fails if anything still points outside
+    the app or the OS.
+
+[33mcommit dde037b6bbd1ef8c2e276cfa971a0ff300ac3b8e[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Tue Oct 13 16:50:28 2026 +0200
+
+    Xcode project: fix the build with current Xcode, Boost and Connector/C++
+    
+    - Drop BOOST_NO_CXX11_RVALUE_REFERENCES: Boost 1.87 refuses to compile
+      with it (it reads as a compiler without C++11).
+    - Declare the inputs and outputs of the ANTLR parser generation phase, so
+      a clean checkout builds: the generated sources are not in git.
+    - Run swig from PATH (with the Homebrew directories of both Apple Silicon
+      and Intel Macs) instead of /usr/local/bin/swig.
+    - Remove the MySQL client authentication plugins from the copy phases:
+      the 8.0 client does not build them.
+    - Repair Info.plist: a copyright line had been inserted as stray text.
+      Also set the version to 1.0.1 and LSMinimumSystemVersion to the
+      deployment target.
+    - Make fixup_dylib_paths.sh, fixup_python_paths.sh and build-parsers-mac
+      executable; Xcode runs them directly.
+
+[33mcommit 7606b1e24034ccab35585f97249fd299f406f035[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Tue Oct 13 16:50:28 2026 +0200
+
+    macOS: add prepare_3rdparty_ce.sh to lay out 3rd-party-ce for Xcode
+    
+    SqlStudio.xcodeproj reads headers, libraries and tools from 3rd-party-ce/,
+    but nothing produced that directory. The script fills it from the bundle
+    built by build/mac/build_3rdparty.sh, from Homebrew (glib, cairo, pixman,
+    libpng, libzip, OpenSSL, PROJ), from the python.org installer
+    (Python.framework, extracted without installing) and from the ANTLR jar.
+    3rd-party-ce/ and 3rd-party-se/ are ignored.
+
+[33mcommit 7638d32d734ee5a5d5efd64f6c24d947f68449be[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Tue Oct 13 16:50:28 2026 +0200
+
+    SWIG interfaces: use the Python 3 C API instead of Python 2 names
+    
+    cairo.i and mforms.i used PyString_* and PyInt_*, which only compiled
+    because SWIG's pyhead.swg mapped them to Python 3 functions. SWIG 4.5
+    (Homebrew) dropped those macros. Call the functions the macros expanded
+    to directly, so the generated code is the same with every SWIG version:
+    PyString_AsString/Check -> PyBytes_AsString/Check,
+    PyString_FromString -> PyUnicode_FromString, PyInt_* -> PyLong_*.
+
+[33mcommit 99c30e05ddd603fa2c41525354da645ff5e54d0d[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Tue Oct 13 18:06:18 2026 +0200
+
+    Linux: ship pyodbc built against the bundled iODBC
+    
+    The MSSQL, Access, Sybase and generic ODBC migration modules import
+    pyodbc, but the .deb neither contained it nor depended on python3-pyodbc,
+    so migrating from those databases failed. The distro module links
+    unixODBC while SqlStudio ships iODBC, so build/linux/build_pyodbc.sh
+    compiles pyodbc 5.3.0 against the bundled iODBC with the distro's Python
+    headers and installs it into /usr/lib/sql-studio, which is on the app's
+    PYTHONPATH. iODBC 3.52 lacks the ODBC 3.8 constant pyodbc refers to; it
+    is defined to its standard value and only used when a script asks for
+    ODBC 3.8.
+    
+    CI downloads pyodbc with a pinned checksum and the package test checks
+    that it imports. The Python 2-era build/build_iodbc.sh, which nothing
+    used, is removed.
+
+[33mcommit 35edb3c710908805f51eff9b1da43cf7fd6ae5b3[m
+Author: Marcin Marek <marcin@dev4fun.net>
+Date:   Tue Oct 13 17:34:36 2026 +0200
+
+    feat: add SQL notebook with persistent sessions and native dev launcher
+    
+    - Add SQL execution, result tables, inline errors, and loading skeletons
+    - Support syntax highlighting and Up/Down command history
+    - Preserve MySQL/MariaDB session state through FastAPI
+    - Add cross-platform PowerShell build and start scripts
+    - Add regression tests and setup documentation
+
+[33mcommit 3b329a4697f35fb3a0bdc54a7323f076f3bb9734[m
+Merge: cb1f8512 1ad30006
+Author: marcinm1980 <51244403+marcinm1980@users.noreply.github.com>
+Date:   Tue Oct 13 14:20:57 2026 +0200
+
+    Merge pull request #4 from marcinm1980/develop
+    
+    Develop
+
+[33mcommit 1ad3000620f6abcbbce1c2f353ff7997f5f79053[m
+Merge: cb1f8512 e8a27529
+Author: marcinm1980 <51244403+marcinm1980@users.noreply.github.com>
+Date:   Tue Oct 13 14:18:54 2026 +0200
+
+    Merge pull request #3 from tomcius/ci/linux-build
+    
+    CI: build, package and test SqlStudio on Linux (Ubuntu 22.04/24.04, Debian 12/13)
+
+[33mcommit e8a27529fec4015f9bb5c0c0737d78e8175bea8e[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Tue Oct 13 13:25:54 2026 +0200
+
+    Docs: describe the Linux CI checks and how to build a .deb locally
+    
+    CONTRIBUTING.md explains what the Build workflow checks on every pull
+    request, where its artifacts are and how the 3rd-party cache works.
+    README.md shows the commands that build a .deb the same way as CI.
+
+[33mcommit ba017a5c1799e089a4f4b7a76f901d970f5f3f22[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Tue Oct 13 13:08:43 2026 +0200
+
+    CI: check the .deb packages with lintian
+    
+    Each package is checked with the lintian of its own distro in the
+    package test job. Errors fail the job, warnings are only listed.
+
+[33mcommit 25d3a26b212567124657eb98e86d857698885052[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Tue Oct 13 13:08:43 2026 +0200
+
+    Linux packaging: strip binaries, drop build paths and test libraries, add copyright
+    
+    Fixes the errors lintian reports for the .deb packages:
+    - strip ELF files like dh_strip does (packages shrink from ~25 to ~20 MB),
+    - keep only $ORIGIN-relative RUNPATH entries; SQLite's configure baked
+      the CI bundle path (/__w/_temp/bundle/lib) into libsqlite3,
+    - do not install the GoogleTest/GoogleMock libraries from the bundle,
+    - add the required copyright file and changelog.Debian.gz,
+    - override embedded-library: the bundled 3rd-party libraries are
+      intentional.
+    
+    patchelf is added to install_deps.sh for the RUNPATH clean-up.
+
+[33mcommit b3d430a946eb2dfbbe8bfe3dac4476706d19cc5d[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Tue Oct 13 12:36:31 2026 +0200
+
+    Remove the old Debian packaging inherited from Workbench
+    
+    build/debian.in, build/gen_deb_sources.py and make_deb built .deb
+    packages through dpkg-buildpackage for Ubuntu 18.04-25.04 and Debian
+    9-11, against Oracle's internal 3rd-party bundle layout, and for a
+    commercial edition. Nothing used them any more: packages are now built
+    from the CMake install tree by build/linux/make_deb.sh, in CI for every
+    supported distro.
+    
+    Also drop the changelog update from set_wb_version and the related
+    .gitignore entries.
+
+[33mcommit 5754d279b9eac2df2ae12fb8e67fbb2527c064dd[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Tue Oct 13 11:33:41 2026 +0200
+
+    3rdparty: fix RapidJSON 1.1.0 for GCC 14 and Clang 19
+    
+    RapidJSON 1.1.0, the last release, defines a GenericStringRef copy
+    assignment operator that assigns to const members. GCC 14 (Debian 13)
+    and Clang 19 reject it even though it is never used, which broke the
+    Debian 13 build. Apply the upstream fix (commits 3b2441b and 862c39b)
+    when installing the headers: the operator is only declared.
+    
+    MSVC does not diagnose it, so the Windows script is unchanged.
+
+[33mcommit f9e3da69206d54907d853b9187b4dad7b11b1f38[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Tue Oct 13 11:12:51 2026 +0200
+
+    CI: build and test the .deb package for Debian 13
+    
+    Debian 13 (trixie) is the current stable release. It ships GCC 14,
+    Python 3.13 and SWIG 4.3, so it needs its own package like the others.
+
+[33mcommit 8c8370740158e57b578fe3bfd983d2d827bd699f[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Tue Oct 13 10:46:47 2026 +0200
+
+    testing: keep saved passwords and use a UTF-8 locale in the Linux desktop
+    
+    gnome-keyring only creates the login keyring for a non-empty password, so
+    "Store in Keychain" failed and passwords had to be typed after every
+    restart. Unlock it with a fixed password and keep it in the home volume.
+    Also set LANG=C.UTF-8 as on a regular desktop; en_US.UTF-8 stays
+    deliberately missing.
+
+[33mcommit 1559c0292c62fa9de588c7085d9327a721e8ae78[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Tue Oct 13 09:21:02 2026 +0200
+
+    CI: install lsb-release for the smoke test
+    
+    Regular Ubuntu systems always have lsb-release, container images do not.
+    Without it the OS detection in get_local_os_name() reads an uninitialized
+    GError and crashes at random on the runner's Ubuntu kernel, which made the
+    smoke test fail for a known, separately tracked bug instead of checking
+    the rest of the startup. Drop lsb-release from the list once that bug is
+    fixed.
+
+[33mcommit bca3de3afde90420b24b43390c56f164479a318b[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Tue Oct 13 06:27:01 2026 +0200
+
+    CI: smoke-test the installed Linux packages on a virtual display
+    
+    Each package test now also starts SqlStudio under Xvfb with a fresh
+    profile, waits for the main window and checks that the application keeps
+    running without Python tracebacks. A screenshot, the window list and the
+    logs are uploaded as an artifact for every distro.
+
+[33mcommit 6fcb67812557237293d13296fafe728bc822d2db[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Mon Oct 12 19:46:34 2026 +0200
+
+    testing: add a browser-accessible Linux desktop for trying CI packages
+    
+    Docker setup (Xvfb, openbox, x11vnc, noVNC) that installs a .deb produced
+    by the Build workflow at container start and launches SqlStudio, joined
+    to the network of testing/docker/databases. Runs on Apple Silicon through
+    Rosetta/QEMU; other distros via BASE_IMAGE.
+
+[33mcommit ff9adba55f506676f5c3d9d3fcd1632407f87e38[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Mon Oct 12 18:48:41 2026 +0200
+
+    Linux: install libtirpc-dev for the MySQL build; test packages after partial failures
+    
+    MySQL 8.0 needs rpc/rpc.h. Ubuntu 22.04 and Debian 12 pulled libtirpc-dev
+    in indirectly, Ubuntu 24.04 does not. The package test job now also runs
+    for the distros that built when another one failed.
+
+[33mcommit 14ec5e3dc447dab4b4931a4046d5517f1517ced0[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Mon Oct 12 18:03:15 2026 +0200
+
+    CI: build and test .deb packages for Ubuntu 22.04, 24.04 and Debian 12
+    
+    Each distro is built in its own container because the packages link
+    distro-specific libraries (libpython 3.10/3.12/3.11, ...). A second job
+    installs every package on a clean container of its distro and checks that
+    all binaries and libraries resolve.
+
+[33mcommit c1c7c1a77f56373a8048507941f0096ccce0e017[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Mon Oct 12 18:03:15 2026 +0200
+
+    Linux: add make_deb.sh to package the install tree as a .deb
+    
+    Runtime dependencies are computed with dpkg-shlibdeps, so a package built
+    on a distro depends on that distro's library packages. install_deps.sh
+    gains the tools clean containers lack (xz-utils, dpkg-dev, ...) and no
+    longer lets apt prompt.
+
+[33mcommit 1a468b8521dc945ce28e6501437e19993e8fba44[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Mon Oct 12 18:03:14 2026 +0200
+
+    3rd-party builders: build GDAL without ODBC
+    
+    With ODBC left on auto-detection, GDAL linked whatever unixODBC the build
+    machine had (preinstalled on GitHub runners), while SqlStudio itself uses
+    iODBC. That made the package depend on undeclared libraries and would load
+    two ODBC driver managers exporting the same symbols into one process.
+    SqlStudio uses GDAL only for geometry handling, not its ODBC drivers.
+
+[33mcommit 0335503bb135b9206c6ef058ba46e9c5b8c3f990[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Mon Oct 12 18:03:14 2026 +0200
+
+    Install bundled mysql and mysqldump next to the libraries
+    
+    get_executable_path() looks for them in the library directory (the parent
+    of MWB_MODULE_DIR), and in /usr/bin they collide with the distro's
+    mysql-client package, so the .deb could not be installed alongside it.
+
+[33mcommit 2dd520434bb9ed72d34495d0ae016343bd4ed590[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Mon Oct 12 17:52:13 2026 +0200
+
+    Packaging metadata: replace Oracle maintainer and homepage with dev4fun.net
+    
+    The Debian control file still named MySQL Release Engineering
+    <mysql-build@oss.oracle.com> as maintainer and dev.mysql.com as homepage,
+    and the RPM spec and INSTALL pointed at wb.mysql.com.
+
+[33mcommit b0ea823f46da806f7f5b5c16b2939905beb53143[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Mon Oct 12 17:07:14 2026 +0200
+
+    SWIG interfaces: support SWIG versions before and after 4.3
+    
+    The argout typemaps called SWIG_Python_AppendOutput with the is_void
+    argument that SWIG 4.3 introduced, so the bindings no longer compiled
+    with the SWIG shipped by supported distros (4.0 on Ubuntu 22.04, 4.2 on
+    24.04). Pick the call form from SWIG_VERSION at wrapper-generation time;
+    SWIG >= 4.3 keeps the existing behaviour.
+
+[33mcommit 20a3f627702f8912d61f8f73f216989b517c88c6[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Mon Oct 12 16:40:38 2026 +0200
+
+    3rd-party builders: build libssh with WITH_SERVER=ON
+    
+    libssh's C++ wrapper libsshpp.hpp, used by library/ssh, always includes
+    libssh/server.h, but libssh only installs that header when WITH_SERVER
+    is on. With it off the build only worked where a system libssh-dev
+    provided the header. SqlStudio still uses only the client API.
+
+[33mcommit 9143a5f0bc6087096737e6c6b57e726673306deb[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Mon Oct 12 16:35:33 2026 +0200
+
+    compile.sh: pass bundle hints under the names the CMake modules read
+    
+    FindMySQLCppConn reads MySQLCppConn_*, not MYSQLCPPCONN_*, so it never
+    found the JDBC headers in include/jdbc. FindANTLR4 appends antlr4-runtime/
+    to ANTLR4_INCLUDE_DIR itself, so passing that subdirectory doubled it.
+    FindIODBC ignores IODBC_LIBRARY and only searches when IODBC_CONFIG_PATH
+    points at iodbc-config, which the bundle installs.
+
+[33mcommit e8b94b2137319f3227ea4208038d001067d5ba3c[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Mon Oct 12 16:11:21 2026 +0200
+
+    Make build/compile.sh and tools/get_wb_version.sh executable
+    
+    compile.sh could not be run directly, and CMake calls get_wb_version.sh
+    via execute_process, so without the executable bit it silently fell back
+    to version 1.0.0.
+
+[33mcommit 2c23c47d85acd03ecdfb63a22e01e2e5325a7012[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Mon Oct 12 16:09:55 2026 +0200
+
+    Remove outdated build/linux/compile.sh
+    
+    It is an older copy of build/compile.sh that resolves the source
+    directory relative to its own location and therefore points CMake at
+    build/ instead of the repository root. build/compile.sh covers Linux and
+    macOS and is the script the docs and install_deps.sh refer to.
+
+[33mcommit 1f62d686f99e269403c80fb706d6c2334d6a5bda[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Mon Oct 12 16:07:35 2026 +0200
+
+    CI: use build/compile.sh
+    
+    build/linux/compile.sh is an outdated copy that resolves the source
+    directory relative to build/ and therefore points CMake at build/.
+
+[33mcommit 32fe9d289a94770361b998655ab3441313c25cd8[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Mon Oct 12 15:46:16 2026 +0200
+
+    Linux 3rd-party list: build Boost before vsqlite++
+    
+    vsqlite++ includes Boost headers, but Boost was listed after it, so the
+    bundle build only worked on machines with a system-wide libboost-dev.
+    The macOS list already has this order.
+
+[33mcommit efb10d11d97e9a028c57f4563534ae0478328df3[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Mon Oct 12 15:31:24 2026 +0200
+
+    CI: move actions to Node 24 releases
+
+[33mcommit a7e2f3a272c691034dd00cfbd02140a466a55ec8[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Mon Oct 12 15:31:24 2026 +0200
+
+    3rd-party builders: fix silent abort when downloading GitHub archives
+    
+    GitHub tag archives are served without Content-Length, so wget prints no
+    percentages, grep exits 1 and 'set -o pipefail' aborted the whole script
+    without any message. Only wget's own exit status now decides failure.
+    
+    Also use 'grep -E' instead of 'grep -P' (unsupported by macOS grep) and
+    remove partial downloads on failure, so a rerun does not treat an empty
+    file as a complete archive.
+
+[33mcommit 7692cb8a735df211e9b7f1c9246b2e74c890c655[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Mon Oct 12 15:14:33 2026 +0200
+
+    CI: build SqlStudio on Linux for every pull request
+    
+    Builds the 3rd-party bundle once and caches it (keyed by the dependency
+    list and build scripts), then builds the application with CMake and
+    uploads the installed tree as a tarball artifact.
+
+[33mcommit ab0b7d9173f33fdb297205bf050ce679b637dc0c[m
+Author: Tomasz Prokulewicz <t.prokulewicz@gmail.com>
+Date:   Mon Oct 12 15:14:13 2026 +0200
+
+    Remove committed build artifacts and ignore them
+
+[33mcommit cb1f85122bb674f2f514c0bf904b73aba8eaf3e2[m
+Author: Marcin Marek <marcin@dev4fun.net>
+Date:   Mon Oct 12 16:42:21 2026 +0200
+
+    repo clean
+
+[33mcommit ee4308f88c7fb2d7270bb2ee10e1d8cf0cb3deb3[m
+Author: Marcin Marek <marcin@dev4fun.net>
+Date:   Mon Oct 12 16:27:27 2026 +0200
+
+    add mising files, add mising copyright's
+
+[33mcommit 57da8c8ab2478e825a832ed205949a83719f1b82[m
+Author: Marcin Marek <marcin@dev4fun.net>
+Date:   Thu Oct 8 23:17:00 2026 +0200
+
+    fix links
+
+[33mcommit 332204e2877547881662d163155c15b4235e00cf[m
+Author: Marcin Marek <marcin@dev4fun.net>
+Date:   Thu Oct 8 23:01:01 2026 +0200
+
+    clang format update
+
+[33mcommit edf99fcef34af792a666840304dbd65a555a9bdf[m
+Merge: edecf0fc 7614fad6
+Author: Marcin Marek <marcin@dev4fun.net>
+Date:   Sun Oct 4 22:29:25 2026 +0200
+
+    Merge branch 'develop'
+
+[33mcommit 7614fad67d15cb2e8a0f46e93c336c15ace94cb3[m
+Author: Marcin Marek <marcin@dev4fun.net>
+Date:   Sun Oct 4 22:28:03 2026 +0200
+
+     doker compose for testnig (databases dokers)
+
+[33mcommit 3668b7fd30e19344618743880739919ce98d4ee1[m
+Author: Marcin Marek <marcin@dev4fun.net>
+Date:   Sun Oct 4 17:37:25 2026 +0200
+
+    fix dopen Panel and cleaning in files
+
+[33mcommit 1c575c740a3301bfce828a01996f18e5d669f56e[m
+Author: DanteX <dante@dev4fun.net>
+Date:   Sun Oct 4 11:58:35 2026 +0200
+
+    fix: system theme uncolck (fix only light theme on windows)
+
+[33mcommit f82240c7d40e4224509a69894b43293203b8361e[m
+Author: DanteX <dante@dev4fun.net>
+Date:   Thu Oct 1 23:27:57 2026 +0200
+
+    fix copyscripts
+
+[33mcommit edecf0fcb18d0e24b984665129c82a5a83a3169c[m
+Author: marcinm1980 <51244403+marcinm1980@users.noreply.github.com>
+Date:   Sun Sep 13 10:18:59 2026 +0200
+
+    Rename MySQL Studio to SQL Studio in README
+
+[33mcommit 9923e520c00686ab2e8fa4cb82f0c8a6bc4024f6[m
+Author: marcinm1980 <51244403+marcinm1980@users.noreply.github.com>
+Date:   Sun Sep 13 10:18:08 2026 +0200
+
+    Remove Enterprise-Grade Utilities section
+    
+    Removed section on Enterprise-Grade Utilities from README.
+
+[33mcommit 235850c1d4379617135af12411a4ec7d049d9ac7[m
+Author: marcinm1980 <51244403+marcinm1980@users.noreply.github.com>
+Date:   Sun Sep 13 10:05:57 2026 +0200
+
+    Clarify MariaDB version support in README
+    
+    Updated MariaDB support information in README.
+
+[33mcommit 7052a7ace4ece5ae6cb9e4aa164298da77bd9f6e[m
+Author: marcinm1980 <51244403+marcinm1980@users.noreply.github.com>
+Date:   Sun Sep 13 10:04:53 2026 +0200
+
+    Fix links in README for issue tracker and discussions
+    
+    Updated links for issue tracker and discussions to point to the correct repository.
+
+[33mcommit 6f0ac5d5d5dde77ca601a678877b0acfdf3bf045[m[33m ([m[1;32mfeatures/webview2-pixi-modeling[m[33m)[m
+Author: Marcin Marek <marcin@dev4fun.net>
+Date:   Fri Jun 12 23:46:09 2026 +0200
+
+    mac build
+
+[33mcommit 3fb2c8557ef08a4f52ff762580e46d75b96d9491[m
+Author: Marcin Marek <marcin@dev4fun.net>
+Date:   Fri Jun 12 23:01:36 2026 +0200
+
+    added bundle dir for macos
+
+[33mcommit 847d03e18e6918a5bf7047aa9750211a2faeac28[m
+Author: DanteX <dante@dev4fun.net>
+Date:   Wed May 13 09:15:40 2026 +0200
+
+    image update
+
+[33mcommit 30439f1cf170f2e32eaf90debd93da516d45e17a[m
+Author: DanteX <dante@dev4fun.net>
+Date:   Sat May 9 21:13:03 2026 +0200
+
+    fix unit testing, add some script to simplyfy testing
+
+[33mcommit 987bbb1b7b0658a1b961ed570213b485792fe432[m
+Author: DanteX <dante@dev4fun.net>
+Date:   Thu May 7 22:50:56 2026 +0200
+
+    fix build
+
+[33mcommit af3ff7d69324b1afa2d1bb5e5e0bde1f90d6f75b[m
+Author: DanteX <dante@dev4fun.net>
+Date:   Thu May 7 21:24:29 2026 +0200
+
+    fix testing (phase 1)
+
+[33mcommit 17783c14026a33b99f4dffc8f03f81f022066444[m
+Author: DanteX <dante@dev4fun.net>
+Date:   Thu Apr 30 15:12:21 2026 +0200
+
+     in cs files, clean projects, clean src
+
+[33mcommit 653370130b1a553f90065884b9608c38302380bd[m
+Author: DanteX <dante@dev4fun.net>
+Date:   Mon Apr 27 22:56:48 2026 +0200
+
+    fix testing
+
+[33mcommit f646b089a43b08ff17a26aca53f2cd5f1596b886[m
+Author: DanteX <dante@dev4fun.net>
+Date:   Mon Apr 27 22:00:00 2026 +0200
+
+    fix copy script
+
+[33mcommit a835a84b9ba53c6b76594a9fe4284ebd4aaaeeba[m
+Author: DanteX <dante@dev4fun.net>
+Date:   Mon Apr 27 21:39:43 2026 +0200
+
+    fix 3rd party build script on windows (another try )
+
+[33mcommit 7169055180f948c6f71553fe6c2d8d379a319622[m
+Author: DanteX <dante@dev4fun.net>
+Date:   Mon Apr 27 16:14:33 2026 +0200
+
+    fix build script
+
+[33mcommit fa64afed0e399e69735c403983baa7dc5119f7ce[m
+Author: DanteX <dante@dev4fun.net>
+Date:   Thu Apr 23 12:16:46 2026 +0200
+
+    fix funding
+
+[33mcommit 86d58f6cf6fcb522e1c0d35ed341254743d220ac[m
+Author: DanteX <dante@dev4fun.net>
+Date:   Thu Apr 23 12:14:12 2026 +0200
+
+    update readme
+
+[33mcommit feb6411131ff355ace65d0206dbbff42578af281[m
+Author: dante-d4f <dante@dev4fun.net>
+Date:   Thu Apr 23 12:00:21 2026 +0200
+
+    Update FUNDING.yml
+
+[33mcommit 1151b15866516c289a6d7db9b376b8e8b90654c8[m
+Author: dante-d4f <dante@dev4fun.net>
+Date:   Thu Apr 23 11:49:35 2026 +0200
+
+    Update FUNDING.yml
+
+[33mcommit b170f6cbb992cdf3e003afcee4b8441e29332478[m
+Author: DanteX <dante@dev4fun.net>
+Date:   Thu Apr 23 11:47:24 2026 +0200
+
+    updated contributing and security md
+
+[33mcommit bb5e2f0301666f8e5b1033b5095d1de6761a5489[m
+Author: DanteX <dante@dev4fun.net>
+Date:   Thu Apr 23 11:36:26 2026 +0200
+
+    readme modify
+
+[33mcommit cda700a9a8a2fb11ac374535fde8c120e988bcd4[m
+Author: DanteX <dante@dev4fun.net>
+Date:   Thu Apr 23 11:31:26 2026 +0200
+
+    fix buttons
+
+[33mcommit 900fecdba4d2424be92c60af27afc14a7b5d0e59[m
+Author: DanteX <dante@dev4fun.net>
+Date:   Thu Apr 23 11:26:23 2026 +0200
+
+    added donate button
+
+[33mcommit 7340d77d93a857eac2ed605aae111326b439e711[m
+Author: dante-d4f <dante@dev4fun.net>
+Date:   Thu Apr 23 11:12:34 2026 +0200
+
+    Update FUNDING.yml
+
+[33mcommit 2a224249e669d8e717fce51b0ab67e56b0fb6f9c[m
+Author: dante-d4f <dante@dev4fun.net>
+Date:   Thu Apr 23 11:11:55 2026 +0200
+
+    Update FUNDING.yml
+
+[33mcommit 919a3e64ec46841a2eb299491eb006974ce6d379[m
+Author: dante-d4f <dante@dev4fun.net>
+Date:   Thu Apr 23 11:06:04 2026 +0200
+
+    Update FUNDING.yml
+
+[33mcommit ac6b8a5f49aeec74025bd3dbb5e693203dcec88d[m
+Author: dante-d4f <dante@dev4fun.net>
+Date:   Thu Apr 23 11:01:31 2026 +0200
+
+    Update FUNDING.yml
+
+[33mcommit 3d2708241e2da3eb9d11ccb888df42b4ef8bbeaf[m
+Merge: 0082b485 786642c5
+Author: DanteX <dante@dev4fun.net>
+Date:   Thu Apr 23 10:49:54 2026 +0200
+
+    Merge branch 'master' into develop
+
+[33mcommit 0082b485a0ef3d166f513b4cfb95b613eef03469[m
+Author: DanteX <dante@dev4fun.net>
+Date:   Thu Apr 23 10:49:19 2026 +0200
+
+    fix build
+
+[33mcommit 786642c51c7ce7193deafb2eff27ddfb78dcbbe0[m
+Author: dante-d4f <dante@dev4fun.net>
+Date:   Thu Apr 23 10:34:47 2026 +0200
+
+    Create FUNDING.yml
+
+[33mcommit 7e224ebcc0da9396e6d20ed91de6d2407d3b8f17[m
+Author: DanteX <dante@dev4fun.net>
+Date:   Thu Apr 9 13:05:53 2026 +0200
+
+    fix 3rd paty build
+
+[33mcommit dddb7d84b81ffe6afd2ba3f278fb0b39402b73e5[m
+Author: DanteX <dante@dev4fun.net>
+Date:   Thu Apr 2 23:46:44 2026 +0200
+
+    fix build
+
+[33mcommit 1f19463485b20484b55b0391517e4b7436441e92[m
+Author: DanteX <dante@dev4fun.net>
+Date:   Wed Apr 1 22:31:44 2026 +0200
+
+    fix build
+
+[33mcommit 84a674f595aefe9b3a8ff519d9a408effbd6c737[m
+Author: DanteX <dante@dev4fun.net>
+Date:   Wed Apr 1 21:32:33 2026 +0200
+
+    fix 3rd party libs build
+
+[33mcommit caa039b5233b21f157189ac4a06ca06876c3cbe0[m
+Author: DanteX <dante@dev4fun.net>
+Date:   Tue Mar 31 23:43:26 2026 +0200
+
+    first draft of compile script for all 3rd party on windows
+
+[33mcommit 440eb5d4f2e5bd0025396122b2886521f87c1cd9[m
+Merge: 03598d93 768156a9
+Author: DanteX <dante@dev4fun.net>
+Date:   Mon Mar 30 20:34:18 2026 +0200
+
+    Merge branch 'develop'
+    
+    # Conflicts:
+    #       .gitignore
+    #       CMakeLists.txt
+    #       Info.plist
+    #       MySQLStudio.sln
+    #       backend/wbprivate/model/canvas_floater.cpp
+    #       backend/wbprivate/model/canvas_floater.h
+    #       backend/wbprivate/model/mini_view.cpp
+    #       backend/wbprivate/model/mini_view.h
+    #       backend/wbprivate/model/relationship_canvas_floater.cpp
+    #       backend/wbprivate/model/relationship_canvas_floater.h
+    #       backend/wbprivate/model/wb_catalog_tree_view.cpp
+    #       backend/wbprivate/model/wb_catalog_tree_view.h
+    #       backend/wbprivate/model/wb_component.cpp
+    #       backend/wbprivate/model/wb_component.h
+    #       backend/wbprivate/model/wb_component_basic.cpp
+    #       backend/wbprivate/model/wb_component_basic.h
+    #       backend/wbprivate/model/wb_component_logical.cpp
+    #       backend/wbprivate/model/wb_component_logical.h
+    #       backend/wbprivate/model/wb_component_physical.cpp
+    #       backend/wbprivate/model/wb_component_physical.h
+    #       backend/wbprivate/model/wb_component_physical_relationship.cpp
+    #       backend/wbprivate/model/wb_context_model.cpp
+    #       backend/wbprivate/model/wb_context_model.h
+    #       backend/wbprivate/model/wb_diagram_options.cpp
+    #       backend/wbprivate/model/wb_diagram_options.h
+    #       backend/wbprivate/model/wb_history_tree.cpp
+    #       backend/wbprivate/model/wb_history_tree.h
+    #       backend/wbprivate/model/wb_layer_tree.cpp
+    #       backend/wbprivate/model/wb_layer_tree.h
+    #       backend/wbprivate/model/wb_model_diagram_form.cpp
+    #       backend/wbprivate/model/wb_model_diagram_form.h
+    #       backend/wbprivate/model/wb_overview_diagram.cpp
+    #       backend/wbprivate/model/wb_overview_diagram.h
+    #       backend/wbprivate/model/wb_overview_physical.cpp
+    #       backend/wbprivate/model/wb_overview_physical.h
+    #       backend/wbprivate/model/wb_overview_physical_schema.cpp
+    #       backend/wbprivate/model/wb_overview_physical_schema.h
+    #       backend/wbprivate/model/wb_overview_privileges.cpp
+    #       backend/wbprivate/model/wb_overview_privileges.h
+    #       backend/wbprivate/model/wb_physical_model_diagram_features.cpp
+    #       backend/wbprivate/model/wb_physical_model_diagram_features.h
+    #       backend/wbprivate/model/wb_template_list.cpp
+    #       backend/wbprivate/model/wb_template_list.h
+    #       backend/wbprivate/model/wb_user_datatypes.cpp
+    #       backend/wbprivate/model/wb_user_datatypes.h
+    #       backend/wbprivate/sqlide/db_sql_editor_history_be.cpp
+    #       backend/wbprivate/sqlide/db_sql_editor_history_be.h
+    #       backend/wbprivate/sqlide/db_sql_editor_log.cpp
+    #       backend/wbprivate/sqlide/db_sql_editor_log.h
+    #       backend/wbprivate/sqlide/execute_routine_wizard.cpp
+    #       backend/wbprivate/sqlide/execute_routine_wizard.h
+    #       backend/wbprivate/sqlide/query_side_palette.cpp
+    #       backend/wbprivate/sqlide/query_side_palette.h
+    #       backend/wbprivate/sqlide/result_form_view.cpp
+    #       backend/wbprivate/sqlide/result_form_view.h
+    #       backend/wbprivate/sqlide/spatial_data_view.cpp
+    #       backend/wbprivate/sqlide/spatial_data_view.h
+    #       backend/wbprivate/sqlide/spatial_draw_box.cpp
+    #       backend/wbprivate/sqlide/spatial_draw_box.h
+    #       backend/wbprivate/sqlide/wb_context_sqlide.cpp
+    #       backend/wbprivate/sqlide/wb_context_sqlide.h
+    #       backend/wbprivate/sqlide/wb_live_schema_tree.cpp
+    #       backend/wbprivate/sqlide/wb_live_schema_tree.h
+    #       backend/wbprivate/sqlide/wb_sql_editor_buffer.cpp
+    #       backend/wbprivate/sqlide/wb_sql_editor_buffer.h
+    #       backend/wbprivate/sqlide/wb_sql_editor_form.cpp
+    #       backend/wbprivate/sqlide/wb_sql_editor_form.h
+    #       backend/wbprivate/sqlide/wb_sql_editor_form_ui.cpp
+    #       backend/wbprivate/sqlide/wb_sql_editor_form_ui.h
+    #       backend/wbprivate/sqlide/wb_sql_editor_help.cpp
+    #       backend/wbprivate/sqlide/wb_sql_editor_help.h
+    #       backend/wbprivate/sqlide/wb_sql_editor_panel.cpp
+    #       backend/wbprivate/sqlide/wb_sql_editor_panel.h
+    #       backend/wbprivate/sqlide/wb_sql_editor_result_panel.cpp
+    #       backend/wbprivate/sqlide/wb_sql_editor_result_panel.h
+    #       backend/wbprivate/sqlide/wb_sql_editor_snippets.cpp
+    #       backend/wbprivate/sqlide/wb_sql_editor_snippets.h
+    #       backend/wbprivate/sqlide/wb_sql_editor_tree_controller.cpp
+    #       backend/wbprivate/sqlide/wb_sql_editor_tree_controller.h
+    #       backend/wbprivate/studio/SSHFileWrapper.cpp
+    #       backend/wbprivate/studio/SSHFileWrapper.h
+    #       backend/wbprivate/studio/SSHSessionWrapper.cpp
+    #       backend/wbprivate/studio/SSHSessionWrapper.h
+    #       backend/wbprivate/studio/about_box.cpp
+    #       backend/wbprivate/studio/about_box.h
+    #       backend/wbprivate/studio/license_view.cpp
+    #       backend/wbprivate/studio/license_view.h
+    #       backend/wbprivate/studio/metaclasses.cpp
+    #       backend/wbprivate/studio/stdafx.cpp
+    #       backend/wbprivate/studio/stdafx.h
+    #       backend/wbprivate/studio/upgrade_helper.cpp
+    #       backend/wbprivate/studio/upgrade_helper.h
+    #       backend/wbprivate/studio/wb_backend_public_interface.h
+    #       backend/wbprivate/studio/wb_command_ui.cpp
+    #       backend/wbprivate/studio/wb_command_ui.h
+    #       backend/wbprivate/studio/wb_context.cpp
+    #       backend/wbprivate/studio/wb_context.h
+    #       backend/wbprivate/studio/wb_context_names.h
+    #       backend/wbprivate/studio/wb_context_ui.cpp
+    #       backend/wbprivate/studio/wb_context_ui.h
+    #       backend/wbprivate/studio/wb_context_ui_home.cpp
+    #       backend/wbprivate/studio/wb_context_ui_home.h
+    #       backend/wbprivate/studio/wb_db_schema.cpp
+    #       backend/wbprivate/studio/wb_db_schema.h
+    #       backend/wbprivate/studio/wb_model_file.cpp
+    #       backend/wbprivate/studio/wb_model_file.h
+    #       backend/wbprivate/studio/wb_model_file_upgrade.cpp
+    #       backend/wbprivate/studio/wb_module.cpp
+    #       backend/wbprivate/studio/wb_module.h
+    #       backend/wbprivate/studio/wb_overview.cpp
+    #       backend/wbprivate/studio/wb_overview.h
+    #       backend/wbprivate/studio/wb_tunnel.cpp
+    #       backend/wbprivate/studio/wb_tunnel.h
+    #       backend/wbprivate/studio/wb_version.h
+    #       backend/wbprivate/studio/wmi.cpp
+    #       backend/wbprivate/studio/wmi.h
+    #       backend/wbprivate/wbprivate.be.vcxproj
+    #       backend/wbpublic/grt/action_list.cpp
+    #       backend/wbpublic/grt/action_list.h
+    #       backend/wbpublic/grt/clipboard.h
+    #       backend/wbpublic/grt/common.cpp
+    #       backend/wbpublic/grt/common.h
+    #       backend/wbpublic/grt/editor_base.cpp
+    #       backend/wbpublic/grt/editor_base.h
+    #       backend/wbpublic/grt/exceptions.h
+    #       backend/wbpublic/grt/grt_dispatcher.cpp
+    #       backend/wbpublic/grt/grt_dispatcher.h
+    #       backend/wbpublic/grt/grt_manager.cpp
+    #       backend/wbpublic/grt/grt_manager.h
+    #       backend/wbpublic/grt/grt_message_list.cpp
+    #       backend/wbpublic/grt/grt_message_list.h
+    #       backend/wbpublic/grt/grt_reporter.cpp
+    #       backend/wbpublic/grt/grt_reporter.h
+    #       backend/wbpublic/grt/grt_shell.cpp
+    #       backend/wbpublic/grt/grt_shell.h
+    #       backend/wbpublic/grt/grt_string_list_model.cpp
+    #       backend/wbpublic/grt/grt_string_list_model.h
+    #       backend/wbpublic/grt/grt_threaded_task.cpp
+    #       backend/wbpublic/grt/grt_threaded_task.h
+    #       backend/wbpublic/grt/grt_value_inspector.cpp
+    #       backend/wbpublic/grt/grt_value_inspector.h
+    #       backend/wbpublic/grt/grt_walker.h
+    #       backend/wbpublic/grt/icon_manager.cpp
+    #       backend/wbpublic/grt/icon_manager.h
+    #       backend/wbpublic/grt/incremental_list_updater.h
+    #       backend/wbpublic/grt/parse_utils.cpp
+    #       backend/wbpublic/grt/parse_utils.h
+    #       backend/wbpublic/grt/plugin_manager.cpp
+    #       backend/wbpublic/grt/plugin_manager.h
+    #       backend/wbpublic/grt/refresh_ui.cpp
+    #       backend/wbpublic/grt/refresh_ui.h
+    #       backend/wbpublic/grt/spatial_handler.cpp
+    #       backend/wbpublic/grt/spatial_handler.h
+    #       backend/wbpublic/grt/stdafx.cpp
+    #       backend/wbpublic/grt/stdafx.h
+    #       backend/wbpublic/grt/tree_model.cpp
+    #       backend/wbpublic/grt/tree_model.h
+    #       backend/wbpublic/grt/validation_manager.cpp
+    #       backend/wbpublic/grt/validation_manager.h
+    #       backend/wbpublic/grtdb/catalog_templates.h
+    #       backend/wbpublic/grtdb/charset_list.cpp
+    #       backend/wbpublic/grtdb/charset_list.h
+    #       backend/wbpublic/grtdb/charset_utils.cpp
+    #       backend/wbpublic/grtdb/charset_utils.h
+    #       backend/wbpublic/grtdb/db_helpers.cpp
+    #       backend/wbpublic/grtdb/db_helpers.h
+    #       backend/wbpublic/grtdb/db_object_filter.cpp
+    #       backend/wbpublic/grtdb/db_object_filter.h
+    #       backend/wbpublic/grtdb/db_object_helpers.cpp
+    #       backend/wbpublic/grtdb/db_object_helpers.h
+    #       backend/wbpublic/grtdb/db_object_master_filter.cpp
+    #       backend/wbpublic/grtdb/db_object_master_filter.h
+    #       backend/wbpublic/grtdb/dbobject_roles.cpp
+    #       backend/wbpublic/grtdb/dbobject_roles.h
+    #       backend/wbpublic/grtdb/diff_dbobjectmatch.cpp
+    #       backend/wbpublic/grtdb/diff_dbobjectmatch.h
+    #       backend/wbpublic/grtdb/editor_dbobject.cpp
+    #       backend/wbpublic/grtdb/editor_dbobject.h
+    #       backend/wbpublic/grtdb/editor_routine.cpp
+    #       backend/wbpublic/grtdb/editor_routine.h
+    #       backend/wbpublic/grtdb/editor_routinegroup.cpp
+    #       backend/wbpublic/grtdb/editor_routinegroup.h
+    #       backend/wbpublic/grtdb/editor_schema.cpp
+    #       backend/wbpublic/grtdb/editor_schema.h
+    #       backend/wbpublic/grtdb/editor_table.cpp
+    #       backend/wbpublic/grtdb/editor_table.h
+    #       backend/wbpublic/grtdb/editor_user.cpp
+    #       backend/wbpublic/grtdb/editor_user.h
+    #       backend/wbpublic/grtdb/editor_user_role.cpp
+    #       backend/wbpublic/grtdb/editor_user_role.h
+    #       backend/wbpublic/grtdb/editor_view.cpp
+    #       backend/wbpublic/grtdb/editor_view.h
+    #       backend/wbpublic/grtdb/grtdb_backend_public_interface.h
+    #       backend/wbpublic/grtdb/role_tree_model.cpp
+    #       backend/wbpublic/grtdb/role_tree_model.h
+    #       backend/wbpublic/grtdb/stdafx.cpp
+    #       backend/wbpublic/grtdb/stdafx.h
+    #       backend/wbpublic/grtdb/sync_profile.cpp
+    #       backend/wbpublic/grtdb/sync_profile.h
+    #       backend/wbpublic/grtsqlparser/fk_ref.h
+    #       backend/wbpublic/grtsqlparser/invalid_sql_parser.h
+    #       backend/wbpublic/grtsqlparser/module_utils.cpp
+    #       backend/wbpublic/grtsqlparser/module_utils.h
+    #       backend/wbpublic/grtsqlparser/mysql_parser_services.cpp
+    #       backend/wbpublic/grtsqlparser/mysql_parser_services.h
+    #       backend/wbpublic/grtsqlparser/parser_services_common.h
+    #       backend/wbpublic/grtsqlparser/sql_facade.cpp
+    #       backend/wbpublic/grtsqlparser/sql_facade.h
+    #       backend/wbpublic/grtsqlparser/sql_inserts_loader.cpp
+    #       backend/wbpublic/grtsqlparser/sql_inserts_loader.h
+    #       backend/wbpublic/grtsqlparser/sql_normalizer.cpp
+    #       backend/wbpublic/grtsqlparser/sql_normalizer.h
+    #       backend/wbpublic/grtsqlparser/sql_parser.h
+    #       backend/wbpublic/grtsqlparser/sql_parser_base.cpp
+    #       backend/wbpublic/grtsqlparser/sql_parser_base.h
+    #       backend/wbpublic/grtsqlparser/sql_parser_public_interface.h
+    #       backend/wbpublic/grtsqlparser/sql_schema_rename.h
+    #       backend/wbpublic/grtsqlparser/sql_semantic_check.cpp
+    #       backend/wbpublic/grtsqlparser/sql_semantic_check.h
+    #       backend/wbpublic/grtsqlparser/sql_specifics.cpp
+    #       backend/wbpublic/grtsqlparser/sql_specifics.h
+    #       backend/wbpublic/grtsqlparser/sql_statement_decomposer.cpp
+    #       backend/wbpublic/grtsqlparser/sql_statement_decomposer.h
+    #       backend/wbpublic/grtsqlparser/sql_syntax_check.h
+    #       backend/wbpublic/grtsqlparser/stdafx.h
+    #       backend/wbpublic/grtui/binary_data_editor.cpp
+    #       backend/wbpublic/grtui/binary_data_editor.h
+    #       backend/wbpublic/grtui/checkbox_list_control.cpp
+    #       backend/wbpublic/grtui/checkbox_list_control.h
+    #       backend/wbpublic/grtui/confirm_save_dialog.cpp
+    #       backend/wbpublic/grtui/confirm_save_dialog.h
+    #       backend/wbpublic/grtui/connection_page.h
+    #       backend/wbpublic/grtui/db_conn_be.cpp
+    #       backend/wbpublic/grtui/db_conn_be.h
+    #       backend/wbpublic/grtui/file_charset_dialog.cpp
+    #       backend/wbpublic/grtui/file_charset_dialog.h
+    #       backend/wbpublic/grtui/geom_draw_box.cpp
+    #       backend/wbpublic/grtui/geom_draw_box.h
+    #       backend/wbpublic/grtui/grt_wizard_form.cpp
+    #       backend/wbpublic/grtui/grt_wizard_form.h
+    #       backend/wbpublic/grtui/grt_wizard_plugin.cpp
+    #       backend/wbpublic/grtui/grt_wizard_plugin.h
+    #       backend/wbpublic/grtui/grtdb_connect_dialog.cpp
+    #       backend/wbpublic/grtui/grtdb_connect_dialog.h
+    #       backend/wbpublic/grtui/grtdb_connect_panel.cpp
+    #       backend/wbpublic/grtui/grtdb_connect_panel.h
+    #       backend/wbpublic/grtui/grtdb_connection_editor.cpp
+    #       backend/wbpublic/grtui/grtdb_connection_editor.h
+    #       backend/wbpublic/grtui/grtdb_object_filter.cpp
+    #       backend/wbpublic/grtui/grtdb_object_filter.h
+    #       backend/wbpublic/grtui/gui_plugin_base.cpp
+    #       backend/wbpublic/grtui/gui_plugin_base.h
+    #       backend/wbpublic/grtui/inserts_export_form.cpp
+    #       backend/wbpublic/grtui/inserts_export_form.h
+    #       backend/wbpublic/grtui/string_list_editor.cpp
+    #       backend/wbpublic/grtui/string_list_editor.h
+    #       backend/wbpublic/grtui/tests/boxtest.cpp
+    #       backend/wbpublic/grtui/tests/wiztest.cpp
+    #       backend/wbpublic/grtui/text_input_dialog.cpp
+    #       backend/wbpublic/grtui/text_input_dialog.h
+    #       backend/wbpublic/grtui/wizard_finished_page.cpp
+    #       backend/wbpublic/grtui/wizard_finished_page.h
+    #       backend/wbpublic/grtui/wizard_object_filter_page.cpp
+    #       backend/wbpublic/grtui/wizard_object_filter_page.h
+    #       backend/wbpublic/grtui/wizard_progress_page.cpp
+    #       backend/wbpublic/grtui/wizard_progress_page.h
+    #       backend/wbpublic/grtui/wizard_schema_filter_page.cpp
+    #       backend/wbpublic/grtui/wizard_schema_filter_page.h
+    #       backend/wbpublic/grtui/wizard_view_text_page.cpp
+    #       backend/wbpublic/grtui/wizard_view_text_page.h
+    #       backend/wbpublic/objimpl/GrtStoredNote.cpp
+    #       backend/wbpublic/objimpl/db.mgmt/db_mgmt_SSHConnection.cpp
+    #       backend/wbpublic/objimpl/db.mgmt/db_mgmt_SSHConnection.h
+    #       backend/wbpublic/objimpl/db.mgmt/db_mgmt_SSHFile.cpp
+    #       backend/wbpublic/objimpl/db.mgmt/db_mgmt_SSHFile.h
+    #       backend/wbpublic/objimpl/db.migration/db_migration_Migration.cpp
+    #       backend/wbpublic/objimpl/db.query/db_query_EditableResultset.cpp
+    #       backend/wbpublic/objimpl/db.query/db_query_EditableResultset.h
+    #       backend/wbpublic/objimpl/db.query/db_query_Editor.cpp
+    #       backend/wbpublic/objimpl/db.query/db_query_Editor.h
+    #       backend/wbpublic/objimpl/db.query/db_query_QueryBuffer.cpp
+    #       backend/wbpublic/objimpl/db.query/db_query_QueryBuffer.h
+    #       backend/wbpublic/objimpl/db.query/db_query_Resultset.cpp
+    #       backend/wbpublic/objimpl/db.query/db_query_Resultset.h
+    #       backend/wbpublic/objimpl/db/db_Column.cpp
+    #       backend/wbpublic/objimpl/db/db_DatabaseObject.cpp
+    #       backend/wbpublic/objimpl/db/db_ForeignKey.cpp
+    #       backend/wbpublic/objimpl/db/db_Index.cpp
+    #       backend/wbpublic/objimpl/db/db_RoutineGroup.cpp
+    #       backend/wbpublic/objimpl/db/db_Schema.cpp
+    #       backend/wbpublic/objimpl/db/db_Table.cpp
+    #       backend/wbpublic/objimpl/db/db_Trigger.cpp
+    #       backend/wbpublic/objimpl/model/model_Connection.cpp
+    #       backend/wbpublic/objimpl/model/model_Diagram.cpp
+    #       backend/wbpublic/objimpl/model/model_Figure.cpp
+    #       backend/wbpublic/objimpl/model/model_Layer.cpp
+    #       backend/wbpublic/objimpl/model/model_Model.cpp
+    #       backend/wbpublic/objimpl/model/model_Object.cpp
+    #       backend/wbpublic/objimpl/studio.logical/studio_logical_Diagram.cpp
+    #       backend/wbpublic/objimpl/studio.logical/studio_logical_Model.cpp
+    #       backend/wbpublic/objimpl/studio.model/studio_model_ImageFigure.cpp
+    #       backend/wbpublic/objimpl/studio.model/studio_model_NoteFigure.cpp
+    #       backend/wbpublic/objimpl/studio.physical/studio_physical_Connection.cpp
+    #       backend/wbpublic/objimpl/studio.physical/studio_physical_Diagram.cpp
+    #       backend/wbpublic/objimpl/studio.physical/studio_physical_Model.cpp
+    #       backend/wbpublic/objimpl/studio.physical/studio_physical_RoutineGroupFigure.cpp
+    #       backend/wbpublic/objimpl/studio.physical/studio_physical_TableFigure.cpp
+    #       backend/wbpublic/objimpl/studio.physical/studio_physical_ViewFigure.cpp
+    #       backend/wbpublic/objimpl/ui/ui_ObjectEditor.cpp
+    #       backend/wbpublic/objimpl/ui/ui_ObjectEditor_impl.cpp
+    #       backend/wbpublic/objimpl/ui/ui_ObjectEditor_impl.h
+    #       backend/wbpublic/objimpl/ui/ui_db_ConnectPanel.cpp
+    #       backend/wbpublic/objimpl/wrapper/grt_PyObject.cpp
+    #       backend/wbpublic/objimpl/wrapper/grt_PyObject_impl.h
+    #       backend/wbpublic/objimpl/wrapper/mforms_ObjectReference.cpp
+    #       backend/wbpublic/objimpl/wrapper/mforms_ObjectReference_impl.h
+    #       backend/wbpublic/objimpl/wrapper/parser_ContextReference.cpp
+    #       backend/wbpublic/objimpl/wrapper/parser_ContextReference_impl.h
+    #       backend/wbpublic/sqlide/column_width_cache.cpp
+    #       backend/wbpublic/sqlide/column_width_cache.h
+    #       backend/wbpublic/sqlide/recordset_be.cpp
+    #       backend/wbpublic/sqlide/recordset_be.h
+    #       backend/wbpublic/sqlide/recordset_cdbc_storage.cpp
+    #       backend/wbpublic/sqlide/recordset_cdbc_storage.h
+    #       backend/wbpublic/sqlide/recordset_data_storage.cpp
+    #       backend/wbpublic/sqlide/recordset_data_storage.h
+    #       backend/wbpublic/sqlide/recordset_sql_storage.cpp
+    #       backend/wbpublic/sqlide/recordset_sql_storage.h
+    #       backend/wbpublic/sqlide/recordset_sqlite_storage.cpp
+    #       backend/wbpublic/sqlide/recordset_sqlite_storage.h
+    #       backend/wbpublic/sqlide/recordset_table_inserts_storage.cpp
+    #       backend/wbpublic/sqlide/recordset_table_inserts_storage.h
+    #       backend/wbpublic/sqlide/recordset_text_storage.cpp
+    #       backend/wbpublic/sqlide/recordset_text_storage.h
+    #       backend/wbpublic/sqlide/sql_editor_be.cpp
+    #       backend/wbpublic/sqlide/sql_editor_be.h
+    #       backend/wbpublic/sqlide/sql_script_run_wizard.cpp
+    #       backend/wbpublic/sqlide/sql_script_run_wizard.h
+    #       backend/wbpublic/sqlide/sqlide_generics.cpp
+    #       backend/wbpublic/sqlide/sqlide_generics.h
+    #       backend/wbpublic/sqlide/sqlide_generics_private.h
+    #       backend/wbpublic/sqlide/table_inserts_loader_be.cpp
+    #       backend/wbpublic/sqlide/table_inserts_loader_be.h
+    #       backend/wbpublic/sqlide/var_grid_model_be.cpp
+    #       backend/wbpublic/sqlide/var_grid_model_be.h
+    #       backend/wbpublic/stdafx.cpp
+    #       backend/wbpublic/stdafx.h
+    #       backend/wbpublic/wbcanvas/badge_figure.cpp
+    #       backend/wbpublic/wbcanvas/badge_figure.h
+    #       backend/wbpublic/wbcanvas/base_bridge.cpp
+    #       backend/wbpublic/wbcanvas/base_bridge.h
+    #       backend/wbpublic/wbcanvas/connection_figure.cpp
+    #       backend/wbpublic/wbcanvas/connection_figure.h
+    #       backend/wbpublic/wbcanvas/figure_common.cpp
+    #       backend/wbpublic/wbcanvas/figure_common.h
+    #       backend/wbpublic/wbcanvas/image_figure.cpp
+    #       backend/wbpublic/wbcanvas/image_figure.h
+    #       backend/wbpublic/wbcanvas/layer_figure.cpp
+    #       backend/wbpublic/wbcanvas/layer_figure.h
+    #       backend/wbpublic/wbcanvas/model_connection_impl.cpp
+    #       backend/wbpublic/wbcanvas/model_connection_impl.h
+    #       backend/wbpublic/wbcanvas/model_diagram_impl.cpp
+    #       backend/wbpublic/wbcanvas/model_diagram_impl.h
+    #       backend/wbpublic/wbcanvas/model_figure_impl.cpp
+    #       backend/wbpublic/wbcanvas/model_figure_impl.h
+    #       backend/wbpublic/wbcanvas/model_layer_impl.cpp
+    #       backend/wbpublic/wbcanvas/model_layer_impl.h
+    #       backend/wbpublic/wbcanvas/model_model_impl.cpp
+    #       backend/wbpublic/wbcanvas/model_model_impl.h
+    #       backend/wbpublic/wbcanvas/model_object_impl.cpp
+    #       backend/wbpublic/wbcanvas/model_object_impl.h
+    #       backend/wbpublic/wbcanvas/note_figure.cpp
+    #       backend/wbpublic/wbcanvas/note_figure.h
+    #       backend/wbpublic/wbcanvas/routine_group_figure.cpp
+    #       backend/wbpublic/wbcanvas/routine_group_figure.h
+    #       backend/wbpublic/wbcanvas/stdafx.h
+    #       backend/wbpublic/wbcanvas/studio_model_imagefigure_impl.cpp
+    #       backend/wbpublic/wbcanvas/studio_model_imagefigure_impl.h
+    #       backend/wbpublic/wbcanvas/studio_model_notefigure_impl.cpp
+    #       backend/wbpublic/wbcanvas/studio_model_notefigure_impl.h
+    #       backend/wbpublic/wbcanvas/studio_physical_connection_impl.cpp
+    #       backend/wbpublic/wbcanvas/studio_physical_connection_impl.h
+    #       backend/wbpublic/wbcanvas/studio_physical_diagram_impl.cpp
+    #       backend/wbpublic/wbcanvas/studio_physical_diagram_impl.h
+    #       backend/wbpublic/wbcanvas/studio_physical_model_impl.cpp
+    #       backend/wbpublic/wbcanvas/studio_physical_model_impl.h
+    #       backend/wbpublic/wbcanvas/studio_physical_routinegroupfigure_impl.cpp
+    #       backend/wbpublic/wbcanvas/studio_physical_routinegroupfigure_impl.h
+    #       backend/wbpublic/wbcanvas/studio_physical_tablefigure_impl.cpp
+    #       backend/wbpublic/wbcanvas/studio_physical_tablefigure_impl.h
+    #       backend/wbpublic/wbcanvas/studio_physical_viewfigure_impl.cpp
+    #       backend/wbpublic/wbcanvas/studio_physical_viewfigure_impl.h
+    #       backend/wbpublic/wbcanvas/table_figure.cpp
+    #       backend/wbpublic/wbcanvas/table_figure.h
+    #       backend/wbpublic/wbcanvas/table_figure_idef1x.cpp
+    #       backend/wbpublic/wbcanvas/table_figure_idef1x.h
+    #       backend/wbpublic/wbcanvas/table_figure_simple.cpp
+    #       backend/wbpublic/wbcanvas/table_figure_simple.h
+    #       backend/wbpublic/wbcanvas/table_figure_wb.cpp
+    #       backend/wbpublic/wbcanvas/table_figure_wb.h
+    #       backend/wbpublic/wbcanvas/view_figure.cpp
+    #       backend/wbpublic/wbcanvas/view_figure.h
+    #       backend/wbpublic/wbpublic.be.vcxproj
+    #       backend/wbpublic/wbpublic_public_interface.h
+    #       backend/windows/sqlide.wr/src/SQLEditorFormWrapper.cpp
+    #       backend/windows/sqlide.wr/src/SQLEditorFormWrapper.h
+    #       backend/windows/sqlide.wr/src/SQLEditorWrapper.cpp
+    #       backend/windows/sqlide.wr/src/SQLEditorWrapper.h
+    #       backend/windows/sqlide.wr/src/db_sql_editor_history_wr.cpp
+    #       backend/windows/sqlide.wr/src/db_sql_editor_history_wr.h
+    #       backend/windows/sqlide.wr/src/recordset_wr.cpp
+    #       backend/windows/sqlide.wr/src/recordset_wr.h
+    #       backend/windows/sqlide.wr/src/var_grid_model_wr.cpp
+    #       backend/windows/sqlide.wr/src/var_grid_model_wr.h
+    #       backend/windows/wbprivate.wr/src/ModelDiagramFormWrapper.cpp
+    #       backend/windows/wbprivate.wr/src/ModelDiagramFormWrapper.h
+    #       backend/windows/wbprivate.wr/src/Overview.cpp
+    #       backend/windows/wbprivate.wr/src/Overview.h
+    #       backend/windows/wbprivate.wr/src/Wb.cpp
+    #       backend/windows/wbprivate.wr/src/Wb.h
+    #       backend/windows/wbprivate.wr/src/WbCallbacks.cpp
+    #       backend/windows/wbprivate.wr/src/WbCallbacks.h
+    #       backend/windows/wbprivate.wr/src/stdafx.cpp
+    #       backend/windows/wbprivate.wr/src/stdafx.h
+    #       backend/windows/wbprivate.wr/wbprivate.wr.vcxproj
+    #       backend/windows/wbpublic.wr/src/ActionList.cpp
+    #       backend/windows/wbpublic.wr/src/ActionList.h
+    #       backend/windows/wbpublic.wr/src/BaseEditorWrapper.cpp
+    #       backend/windows/wbpublic.wr/src/BaseEditorWrapper.h
+    #       backend/windows/wbpublic.wr/src/DBObjectEditorWrapper.h
+    #       backend/windows/wbpublic.wr/src/DBObjectFilterBE.cpp
+    #       backend/windows/wbpublic.wr/src/DBObjectFilterBE.h
+    #       backend/windows/wbpublic.wr/src/DBObjectMasterFilterBE.cpp
+    #       backend/windows/wbpublic.wr/src/DBObjectMasterFilterBE.h
+    #       backend/windows/wbpublic.wr/src/DelegateWrapper.h
+    #       backend/windows/wbpublic.wr/src/Exceptions.h
+    #       backend/windows/wbpublic.wr/src/GrtManager.h
+    #       backend/windows/wbpublic.wr/src/GrtShell.h
+    #       backend/windows/wbpublic.wr/src/GrtStringListModel.cpp
+    #       backend/windows/wbpublic.wr/src/GrtStringListModel.h
+    #       backend/windows/wbpublic.wr/src/GrtTemplates.h
+    #       backend/windows/wbpublic.wr/src/GrtThreadedTaskWrapper.cpp
+    #       backend/windows/wbpublic.wr/src/GrtThreadedTaskWrapper.h
+    #       backend/windows/wbpublic.wr/src/GrtValueInspector.h
+    #       backend/windows/wbpublic.wr/src/GrtWrapper.cpp
+    #       backend/windows/wbpublic.wr/src/GrtWrapper.h
+    #       backend/windows/wbpublic.wr/src/IconManager.h
+    #       backend/windows/wbpublic.wr/src/ModelWrappers.cpp
+    #       backend/windows/wbpublic.wr/src/ModelWrappers.h
+    #       backend/windows/wbpublic.wr/src/ObjectRolesWrapper.cpp
+    #       backend/windows/wbpublic.wr/src/ObjectRolesWrapper.h
+    #       backend/windows/wbpublic.wr/src/RefreshUI.cpp
+    #       backend/windows/wbpublic.wr/src/RefreshUI.h
+    #       backend/windows/wbpublic.wr/src/RoleTreeBE.cpp
+    #       backend/windows/wbpublic.wr/src/RoleTreeBE.h
+    #       backend/windows/wbpublic.wr/src/RoutineEditorWrapper.cpp
+    #       backend/windows/wbpublic.wr/src/RoutineEditorWrapper.h
+    #       backend/windows/wbpublic.wr/src/RoutineGroupEditorWrapper.cpp
+    #       backend/windows/wbpublic.wr/src/RoutineGroupEditorWrapper.h
+    #       backend/windows/wbpublic.wr/src/SchemaEditorWrapper.cpp
+    #       backend/windows/wbpublic.wr/src/SchemaEditorWrapper.h
+    #       backend/windows/wbpublic.wr/src/TableEditorWrapper.cpp
+    #       backend/windows/wbpublic.wr/src/TableEditorWrapper.h
+    #       backend/windows/wbpublic.wr/src/UserEditorBE.cpp
+    #       backend/windows/wbpublic.wr/src/UserEditorBE.h
+    #       backend/windows/wbpublic.wr/src/UserRoleEditorBE.cpp
+    #       backend/windows/wbpublic.wr/src/UserRoleEditorBE.h
+    #       backend/windows/wbpublic.wr/src/ViewEditorWrapper.cpp
+    #       backend/windows/wbpublic.wr/src/ViewEditorWrapper.h
+    #       backend/windows/wbpublic.wr/src/stdafx.cpp
+    #       backend/windows/wbpublic.wr/src/stdafx.h
+    #       backend/windows/wbpublic.wr/wbpublic.wr.vcxproj
+    #       ext/Aga.Controls/NodeControlCollectionEditor.cs
+    #       ext/Aga.Controls/Properties/AssemblyInfoDesign.cs
+    #       ext/Aga.Controls/Tree/TreeViewAdv.Accessibility.cs
+    #       ext/scintilla/cocoa/ScintillaTest/Info.plist
+    #       ext/scintilla/cocoa/ScintillaView.h
+    #       ext/scintilla/cocoa/ScintillaView.mm
+    #       ext/scintilla/gtk/ScintillaGTK.cxx
+    #       ext/scintilla/gtk/ScintillaGTKAccessible.cxx
+    #       ext/scintilla/vcbuild/Scintilla.vcxproj
+    #       ext/scintilla/win32/ScintillaWR.cpp
+    #       ext/scintilla/win32/ScintillaWR.h
+    #       frontend/common/advanced_sidebar.cpp
+    #       frontend/common/advanced_sidebar.h
+    #       frontend/common/document_properties_form.cpp
+    #       frontend/common/document_properties_form.h
+    #       frontend/common/grt_code_editor.cpp
+    #       frontend/common/grt_code_editor.h
+    #       frontend/common/grt_plugin_wizard.cpp
+    #       frontend/common/grt_plugin_wizard.h
+    #       frontend/common/grt_python_debugger.cpp
+    #       frontend/common/grt_python_debugger.h
+    #       frontend/common/grt_shell_window.cpp
+    #       frontend/common/grt_shell_window.h
+    #       frontend/common/new_connection_wizard.cpp
+    #       frontend/common/new_connection_wizard.h
+    #       frontend/common/new_server_instance_wizard.cpp
+    #       frontend/common/new_server_instance_wizard.h
+    #       frontend/common/plugin_install_window.cpp
+    #       frontend/common/plugin_install_window.h
+    #       frontend/common/plugin_manager_window.cpp
+    #       frontend/common/plugin_manager_window.h
+    #       frontend/common/preferences_form.cpp
+    #       frontend/common/preferences_form.h
+    #       frontend/common/select_option_dialog.cpp
+    #       frontend/common/select_option_dialog.h
+    #       frontend/common/server_instance_editor.cpp
+    #       frontend/common/server_instance_editor.h
+    #       frontend/common/snippet_list.cpp
+    #       frontend/common/snippet_list.h
+    #       frontend/common/snippet_popover.cpp
+    #       frontend/common/snippet_popover.h
+    #       frontend/common/user_defined_type_editor.cpp
+    #       frontend/common/user_defined_type_editor.h
+    #       frontend/linux/linux_utilities/auto_completable.cpp
+    #       frontend/linux/linux_utilities/auto_completable.h
+    #       frontend/linux/linux_utilities/context_menu.h
+    #       frontend/linux/linux_utilities/editable_iconview.cpp
+    #       frontend/linux/linux_utilities/editable_iconview.h
+    #       frontend/linux/linux_utilities/form_view_base.cpp
+    #       frontend/linux/linux_utilities/form_view_base.h
+    #       frontend/linux/linux_utilities/gtk_helpers.cpp
+    #       frontend/linux/linux_utilities/gtk_helpers.h
+    #       frontend/linux/linux_utilities/image_cache.cpp
+    #       frontend/linux/linux_utilities/image_cache.h
+    #       frontend/linux/linux_utilities/listmodel_wrapper.cpp
+    #       frontend/linux/linux_utilities/listmodel_wrapper.h
+    #       frontend/linux/linux_utilities/main_app.cpp
+    #       frontend/linux/linux_utilities/main_app.h
+    #       frontend/linux/linux_utilities/multi_view.cpp
+    #       frontend/linux/linux_utilities/multi_view.h
+    #       frontend/linux/linux_utilities/notebook_dockingpoint.cpp
+    #       frontend/linux/linux_utilities/notebook_dockingpoint.h
+    #       frontend/linux/linux_utilities/plugin_editor_base.cpp
+    #       frontend/linux/linux_utilities/plugin_editor_base.h
+    #       frontend/linux/linux_utilities/text_list_columns_model.h
+    #       frontend/linux/linux_utilities/treemodel_wrapper.cpp
+    #       frontend/linux/linux_utilities/treemodel_wrapper.h
+    #       frontend/linux/linux_utilities/wbdbg.h
+    #       frontend/linux/linux_utilities/widget_saver.cpp
+    #       frontend/linux/linux_utilities/widget_saver.h
+    #       frontend/linux/linux_utilities/widgets_auto_cleaner.cpp
+    #       frontend/linux/linux_utilities/widgets_auto_cleaner.h
+    #       frontend/linux/mforms/record_grid_view.cpp
+    #       frontend/linux/mforms/record_grid_view.h
+    #       frontend/linux/sqlide/custom_renderers.h
+    #       frontend/linux/sqlide/grid_view.cpp
+    #       frontend/linux/sqlide/grid_view.h
+    #       frontend/linux/sqlide/grid_view_model.cpp
+    #       frontend/linux/sqlide/grid_view_model.h
+    #       frontend/linux/sqlide/recordset_view.cpp
+    #       frontend/linux/sqlide/recordset_view.h
+    #       frontend/linux/studio/diagram_size_form.cpp
+    #       frontend/linux/studio/diagram_size_form.h
+    #       frontend/linux/studio/documentation_box.cpp
+    #       frontend/linux/studio/documentation_box.h
+    #       frontend/linux/studio/main.cpp
+    #       frontend/linux/studio/main_form.cpp
+    #       frontend/linux/studio/main_form.h
+    #       frontend/linux/studio/model_diagram_panel.cpp
+    #       frontend/linux/studio/model_diagram_panel.h
+    #       frontend/linux/studio/model_panel.cpp
+    #       frontend/linux/studio/model_panel.h
+    #       frontend/linux/studio/navigator_box.cpp
+    #       frontend/linux/studio/navigator_box.h
+    #       frontend/linux/studio/overview_panel.cpp
+    #       frontend/linux/studio/overview_panel.h
+    #       frontend/linux/studio/program.cpp
+    #       frontend/linux/studio/program.h
+    #       frontend/linux/studio/properties_tree.cpp
+    #       frontend/linux/studio/properties_tree.h
+    #       frontend/linux/studio/res/wb_glade.cpp
+    #       frontend/linux/studio/sqlide_form.cpp
+    #       frontend/linux/studio/sqlide_form.h
+    #       frontend/linux/studio/sqlide_main.cpp
+    #       frontend/linux/studio/sqlide_main.h
+    #       frontend/linux/studio/sqlide_output_view.cpp
+    #       frontend/linux/studio/sqlide_output_view.h
+    #       frontend/linux/studio/studio.css
+    #       frontend/mac/components/MCollectionViewItem.h
+    #       frontend/mac/components/MCollectionViewItem.m
+    #       frontend/mac/components/MCollectionViewItemView.h
+    #       frontend/mac/components/MCollectionViewItemView.m
+    #       frontend/mac/components/MColoredView.h
+    #       frontend/mac/components/MColoredView.m
+    #       frontend/mac/components/MContainerView.h
+    #       frontend/mac/components/MContainerView.m
+    #       frontend/mac/components/MFCocoa.h
+    #       frontend/mac/components/MFCocoa.mm
+    #       frontend/mac/components/MOutlineView.h
+    #       frontend/mac/components/MOutlineView.mm
+    #       frontend/mac/components/MSpinProgressCell.h
+    #       frontend/mac/components/MSpinProgressCell.m
+    #       frontend/mac/components/MStatusBar.h
+    #       frontend/mac/components/MStatusBar.m
+    #       frontend/mac/components/MTabSwitcher.h
+    #       frontend/mac/components/MTabSwitcher.mm
+    #       frontend/mac/components/MTableView.h
+    #       frontend/mac/components/MTableView.mm
+    #       frontend/mac/components/MTextFieldCellNoTooltip.h
+    #       frontend/mac/components/MTextFieldCellNoTooltip.m
+    #       frontend/mac/components/MTogglePane.h
+    #       frontend/mac/components/MTogglePane.mm
+    #       frontend/mac/components/MVerticalLayoutView.h
+    #       frontend/mac/components/MVerticalLayoutView.m
+    #       frontend/mac/components/NSMenu_extras.h
+    #       frontend/mac/components/NSMenu_extras.mm
+    #       frontend/mac/components/WBBasePanel.h
+    #       frontend/mac/components/WBBasePanel.mm
+    #       frontend/mac/components/WBColorCell/WBColorCell.h
+    #       frontend/mac/components/WBColorCell/WBColorCell.m
+    #       frontend/mac/components/WBColorCell/WBColorCellUnitTests.h
+    #       frontend/mac/components/WBColorCell/WBColorCellUnitTests.m
+    #       frontend/mac/components/WBMiniToolbar.h
+    #       frontend/mac/components/WBMiniToolbar.m
+    #       frontend/mac/components/WBSidebarPanel.h
+    #       frontend/mac/components/WBSidebarPanel.mm
+    #       frontend/mac/components/WBSplitPanel.h
+    #       frontend/mac/components/WBSplitPanel.mm
+    #       frontend/mac/components/WBSplitView/WBSplitView.h
+    #       frontend/mac/components/WBSplitView/WBSplitView.m
+    #       frontend/mac/components/WBSplitView/WBSplitViewUnbrokenizerDelegate.h
+    #       frontend/mac/components/WBSplitView/WBSplitViewUnbrokenizerDelegate.m
+    #       frontend/mac/components/WBTabView/GreenhouseWindowController.h
+    #       frontend/mac/components/WBTabView/GreenhouseWindowController.m
+    #       frontend/mac/components/WBTabView/WBTabView/Sources/CGColorUtilities.h
+    #       frontend/mac/components/WBTabView/WBTabView/Sources/CGColorUtilities.mm
+    #       frontend/mac/components/WBTabView/WBTabView/Sources/EditorTabs/WBEditorTabItem.h
+    #       frontend/mac/components/WBTabView/WBTabView/Sources/EditorTabs/WBEditorTabItem.m
+    #       frontend/mac/components/WBTabView/WBTabView/Sources/EditorTabs/WBEditorTabView.h
+    #       frontend/mac/components/WBTabView/WBTabView/Sources/EditorTabs/WBEditorTabView.m
+    #       frontend/mac/components/WBTabView/WBTabView/Sources/GrayTabs/WBGrayTabItem.h
+    #       frontend/mac/components/WBTabView/WBTabView/Sources/GrayTabs/WBGrayTabItem.mm
+    #       frontend/mac/components/WBTabView/WBTabView/Sources/GrayTabs/WBGrayTabView.h
+    #       frontend/mac/components/WBTabView/WBTabView/Sources/GrayTabs/WBGrayTabView.mm
+    #       frontend/mac/components/WBTabView/WBTabView/Sources/ResponderLayer.h
+    #       frontend/mac/components/WBTabView/WBTabView/Sources/ResponderLayer.mm
+    #       frontend/mac/components/WBTabView/WBTabView/Sources/SchemaTabs/WBSchemaTabItem.h
+    #       frontend/mac/components/WBTabView/WBTabView/Sources/SchemaTabs/WBSchemaTabItem.mm
+    #       frontend/mac/components/WBTabView/WBTabView/Sources/SchemaTabs/WBSchemaTabView.h
+    #       frontend/mac/components/WBTabView/WBTabView/Sources/SchemaTabs/WBSchemaTabView.mm
+    #       frontend/mac/components/WBTabView/WBTabView/Sources/WBTabItem.h
+    #       frontend/mac/components/WBTabView/WBTabView/Sources/WBTabItem.mm
+    #       frontend/mac/components/WBTabView/WBTabView/Sources/WBTabView.h
+    #       frontend/mac/components/WBTabView/WBTabView/Sources/WBTabView.mm
+    #       frontend/mac/components/WBTabView/main.m
+    #       frontend/mac/docking/TabViewDockingDelegate.h
+    #       frontend/mac/docking/TabViewDockingDelegate.mm
+    #       frontend/mac/main.m
+    #       frontend/mac/mforms/RecordGridView.h
+    #       frontend/mac/mforms/RecordGridView.mm
+    #       frontend/mac/plugin/WBPluginEditorBase.h
+    #       frontend/mac/plugin/WBPluginEditorBase.mm
+    #       frontend/mac/plugin/WBPluginWindowBase.h
+    #       frontend/mac/plugin/WBPluginWindowBase.mm
+    #       frontend/mac/resultset/MGridView.h
+    #       frontend/mac/resultset/MGridView.mm
+    #       frontend/mac/resultset/MQIndicatorCell.h
+    #       frontend/mac/resultset/MQIndicatorCell.m
+    #       frontend/mac/resultset/MQResultSetCell.h
+    #       frontend/mac/resultset/MQResultSetCell.m
+    #       frontend/mac/resultset/MResultsetViewer.h
+    #       frontend/mac/resultset/MResultsetViewer.mm
+    #       frontend/mac/sqlide/WBSQLQueryPanel.h
+    #       frontend/mac/sqlide/WBSQLQueryPanel.mm
+    #       frontend/mac/studio/MainWindowController+Model.h
+    #       frontend/mac/studio/MainWindowController+Model.mm
+    #       frontend/mac/studio/MainWindowController.h
+    #       frontend/mac/studio/MainWindowController.mm
+    #       frontend/mac/studio/WBDiagramSizeController.h
+    #       frontend/mac/studio/WBDiagramSizeController.mm
+    #       frontend/mac/studio/WBMFormsPluginPanel.h
+    #       frontend/mac/studio/WBMFormsPluginPanel.mm
+    #       frontend/mac/studio/WBMainController.h
+    #       frontend/mac/studio/WBMainController.mm
+    #       frontend/mac/studio/WBMenuManager.h
+    #       frontend/mac/studio/WBMenuManager.mm
+    #       frontend/mac/studio/WBModelDiagramPanel.h
+    #       frontend/mac/studio/WBModelDiagramPanel.mm
+    #       frontend/mac/studio/WBModelOverviewPanel.h
+    #       frontend/mac/studio/WBModelOverviewPanel.mm
+    #       frontend/mac/studio/WBModelSidebarController.h
+    #       frontend/mac/studio/WBModelSidebarController.mm
+    #       frontend/mac/studio/WBObjectDescriptionController.h
+    #       frontend/mac/studio/WBObjectDescriptionController.mm
+    #       frontend/mac/studio/WBObjectPropertiesController.h
+    #       frontend/mac/studio/WBObjectPropertiesController.mm
+    #       frontend/mac/studio/WBOverviewComponents.h
+    #       frontend/mac/studio/WBOverviewComponents.mm
+    #       frontend/mac/studio/WBOverviewListController.h
+    #       frontend/mac/studio/WBOverviewListController.mm
+    #       frontend/mac/studio/WBOverviewPanel.h
+    #       frontend/mac/studio/WBOverviewPanel.mm
+    #       frontend/mac/studio/WBPluginPanel.h
+    #       frontend/mac/studio/WBPluginPanel.mm
+    #       frontend/mac/studio/WBPluginPanelController.h
+    #       frontend/mac/studio/WBPluginPanelController.mm
+    #       frontend/mac/studio/WBPluginWindowController.h
+    #       frontend/mac/studio/WBPluginWindowController.mm
+    #       frontend/mac/studio/WBSQLQueryUI.h
+    #       frontend/mac/studio/WBSQLQueryUI.mm
+    #       frontend/mac/utilities/GRTIconCache.h
+    #       frontend/mac/utilities/GRTIconCache.mm
+    #       frontend/mac/utilities/GRTListDataSource.h
+    #       frontend/mac/utilities/GRTListDataSource.mm
+    #       frontend/mac/utilities/GRTTreeDataSource.h
+    #       frontend/mac/utilities/GRTTreeDataSource.mm
+    #       frontend/mac/utilities/MCPPUtilities.h
+    #       frontend/mac/utilities/MCPPUtilities.mm
+    #       frontend/mac/utilities/NSColor_extras.h
+    #       frontend/mac/utilities/NSColor_extras.m
+    #       frontend/mac/utilities/NSString_extras.h
+    #       frontend/mac/utilities/NSString_extras.mm
+    #       frontend/mac/utilities/WBExceptions.h
+    #       frontend/mac/utilities/WBExceptions.m
+    #       frontend/windows/MySQLCsUtilities/GridView.cs
+    #       frontend/windows/MySQLCsUtilities/GrtListModel.cs
+    #       frontend/windows/MySQLCsUtilities/GrtListNode.cs
+    #       frontend/windows/MySQLCsUtilities/GrtToolTipProvider.cs
+    #       frontend/windows/MySQLCsUtilities/GrtTreeModel.cs
+    #       frontend/windows/MySQLCsUtilities/GrtTreeNode.cs
+    #       frontend/windows/MySQLCsUtilities/Properties/AssemblyInfo.cs
+    #       frontend/windows/MySQLCsUtilities/SimpleGrtListModel.cs
+    #       frontend/windows/MySQLCsUtilities/SimpleGrtTreeModel.cs
+    #       frontend/windows/MySQLStudio/ApplicationInstanceManager.cs
+    #       frontend/windows/MySQLStudio/AssemblyReleaseType.cs
+    #       frontend/windows/MySQLStudio/DiagramOptionsForm.cs
+    #       frontend/windows/MySQLStudio/ExceptionDialog.cs
+    #       frontend/windows/MySQLStudio/InstanceProxy.cs
+    #       frontend/windows/MySQLStudio/MainForm.cs
+    #       frontend/windows/MySQLStudio/ModelCatalogForm.cs
+    #       frontend/windows/MySQLStudio/ModelDataDictionaryForm.cs
+    #       frontend/windows/MySQLStudio/ModelDiagramForm.cs
+    #       frontend/windows/MySQLStudio/ModelLayerForm.cs
+    #       frontend/windows/MySQLStudio/ModelNavigatorForm.cs
+    #       frontend/windows/MySQLStudio/ModelObjectDescriptionForm.cs
+    #       frontend/windows/MySQLStudio/ModelOverviewForm.cs
+    #       frontend/windows/MySQLStudio/ModelPropertiesForm.cs
+    #       frontend/windows/MySQLStudio/MySqlStudioMenuManager.cs
+    #       frontend/windows/MySQLStudio/NodeMultiTypeBox.cs
+    #       frontend/windows/MySQLStudio/PageSettingsForm.cs
+    #       frontend/windows/MySQLStudio/Program.cs
+    #       frontend/windows/MySQLStudio/Properties/AssemblyInfo.cs
+    #       frontend/windows/MySQLStudio/Settings.cs
+    #       frontend/windows/MySQLStudio/SqlIdeForm.cs
+    #       frontend/windows/MySQLStudio/TextEditorForm.cs
+    #       frontend/windows/MySQLStudio/UndoHistoryForm.cs
+    #       frontend/windows/MySQLStudio/UserDatatypesForm.cs
+    #       frontend/windows/WBControls/AdvNodeCheckBox.cs
+    #       frontend/windows/WBControls/AdvNodeComboBox.cs
+    #       frontend/windows/WBControls/AdvNodeTextBox.cs
+    #       frontend/windows/WBControls/AgaTreeStateKeeper.cs
+    #       frontend/windows/WBControls/Bevel.cs
+    #       frontend/windows/WBControls/CollapsingPanel.cs
+    #       frontend/windows/WBControls/DrawablePanel.cs
+    #       frontend/windows/WBControls/FindPanel.cs
+    #       frontend/windows/WBControls/FlatTabControl.cs
+    #       frontend/windows/WBControls/FlatTabControlCollecttionEditor.cs
+    #       frontend/windows/WBControls/HUDForm.cs
+    #       frontend/windows/WBControls/HeaderPanel.cs
+    #       frontend/windows/WBControls/MenuManager.cs
+    #       frontend/windows/WBControls/MySQLAdvTextBox.cs
+    #       frontend/windows/WBControls/MySQLTaskStatusLabel.cs
+    #       frontend/windows/WBControls/Properties/AssemblyInfo.Design.cs
+    #       frontend/windows/WBControls/Properties/AssemblyInfo.cs
+    #       frontend/windows/WBControls/StringInputForm.cs
+    #       frontend/windows/WBControls/WbToolStripRenderers.cs
+    #       frontend/windows/WBPlugins/DockablePlugin.cs
+    #       frontend/windows/WBPlugins/IMySQLStudioDocument.cs
+    #       frontend/windows/WBPlugins/Plugin.cs
+    #       frontend/windows/WBPlugins/Properties/AssemblyInfo.cs
+    #       frontend/windows/WBPlugins/WizardPlugin.cs
+    #       frontend/windows/WBPlugins/WizardPluginPages.cs
+    #       frontend/windows/grt.db/DbObjectEditorPages.cs
+    #       frontend/windows/grt.db/ObjectEditorPlugin.cs
+    #       frontend/windows/grt.db/ObjectEditorView.cs
+    #       frontend/windows/grt.db/Properties/AssemblyInfo.cs
+    #       frontend/windows/grt.db/StandaloneWindowPlugin.cs
+    #       frontend/windows/sqlide/MySqlStudioToolbarManager.cs
+    #       frontend/windows/sqlide/Properties/AssemblyInfo.cs
+    #       frontend/windows/sqlide/RecordsetView.cs
+    #       generated/grti/plugin.h
+    #       generated/grti/wb_model_reporting.h
+    #       generated/grti/wbvalidation.h
+    #       generated/grts/structs.app.h
+    #       generated/grts/structs.db.h
+    #       generated/grts/structs.db.mgmt.h
+    #       generated/grts/structs.db.migration.h
+    #       generated/grts/structs.db.mssql.h
+    #       generated/grts/structs.db.mysql.h
+    #       generated/grts/structs.db.query.h
+    #       generated/grts/structs.db.sybase.h
+    #       generated/grts/structs.eer.h
+    #       generated/grts/structs.h
+    #       generated/grts/structs.model.h
+    #       generated/grts/structs.studio.h
+    #       generated/grts/structs.studio.logical.h
+    #       generated/grts/structs.studio.model.h
+    #       generated/grts/structs.studio.model.reporting.h
+    #       generated/grts/structs.studio.physical.h
+    #       generated/grts/structs.ui.h
+    #       generated/grts/structs.wrapper.h
+    #       ide/studio.ide/backend/ng_ide.h
+    #       images/icons/CMakeLists.txt
+    #       images/icons/MySQLstudio-128.png
+    #       images/icons/MySQLstudio-16.png
+    #       images/icons/MySQLstudio-256.png
+    #       images/icons/MySQLstudio-32.png
+    #       images/icons/MySQLstudio-48.png
+    #       images/icons/MySQLstudio-512.png
+    #       images/icons/MySQLstudio.ico
+    #       images/ui/MySQL-WB-about-screen.png
+    #       images/ui/MySQL-WB-about-screen@2x.png
+    #       images/ui/message_wb_bug.png
+    #       images/ui/message_wb_lock.png
+    #       images/ui/message_wb_wait.png
+    #       images/ui/wb_lock.png
+    #       images/ui/wb_lock@2x.png
+    #       library/base.windows/ControlUtilities.cs
+    #       library/base.windows/DragDrop.cs
+    #       library/base.windows/ImageListHelper.cs
+    #       library/base.windows/Properties/AssemblyInfo.cs
+    #       library/base.windows/StringUtilities.cs
+    #       library/base.windows/Win32.cs
+    #       library/base.wr/src/ConvUtils.h
+    #       library/base/base/threaded_timer.h
+    #       library/base/file_utilities.cpp
+    #       library/base/string_utilities.cpp
+    #       library/base/threaded_timer.cpp
+    #       library/base/util_functions.cpp
+    #       library/cdbc/cdbc.vcxproj
+    #       library/cdbc/src/cppdbc.h
+    #       library/cdbc/src/cppdbc_public_interface.h
+    #       library/cdbc/src/driver_manager.cpp
+    #       library/cdbc/src/driver_manager.h
+    #       library/cdbc/src/sql_batch_exec.cpp
+    #       library/cdbc/src/sql_batch_exec.h
+    #       library/cdbc/src/stdafx.cpp
+    #       library/cdbc/src/stdafx.h
+    #       library/forms/swig/_cairo.vcxproj
+    #       library/forms/swig/_mforms.vcxproj
+    #       library/forms/winforms/mforms.wr.vcxproj
+    #       library/grt/grt.vcxproj
+    #       library/grt/src/diff/changefactory.cpp
+    #       library/grt/src/diff/changefactory.h
+    #       library/grt/src/diff/changelistobjects.cpp
+    #       library/grt/src/diff/changelistobjects.h
+    #       library/grt/src/diff/changeobjects.h
+    #       library/grt/src/diff/diffchange.cpp
+    #       library/grt/src/diff/diffchange.h
+    #       library/grt/src/diff/grtdiff.cpp
+    #       library/grt/src/diff/grtdiff.h
+    #       library/grt/src/diff/grtlistdiff.cpp
+    #       library/grt/src/diff/grtlistdiff.h
+    #       library/grt/src/grt.cpp
+    #       library/grt/src/grt.h
+    #       library/grt/src/grtpp_helper.cpp
+    #       library/grt/src/grtpp_helper.h
+    #       library/grt/src/grtpp_metaclass.cpp
+    #       library/grt/src/grtpp_module.cpp
+    #       library/grt/src/grtpp_module_cpp.cpp
+    #       library/grt/src/grtpp_module_cpp.h
+    #       library/grt/src/grtpp_module_python.cpp
+    #       library/grt/src/grtpp_module_python.h
+    #       library/grt/src/grtpp_notifications.cpp
+    #       library/grt/src/grtpp_notifications.h
+    #       library/grt/src/grtpp_shell.cpp
+    #       library/grt/src/grtpp_shell.h
+    #       library/grt/src/grtpp_shell_python.cpp
+    #       library/grt/src/grtpp_shell_python.h
+    #       library/grt/src/grtpp_shell_python_help.cpp
+    #       library/grt/src/grtpp_shell_python_help.h
+    #       library/grt/src/grtpp_undo_manager.cpp
+    #       library/grt/src/grtpp_undo_manager.h
+    #       library/grt/src/grtpp_util.cpp
+    #       library/grt/src/grtpp_util.h
+    #       library/grt/src/grtpp_value.cpp
+    #       library/grt/src/grtpp_value.h
+    #       library/grt/src/python_context.cpp
+    #       library/grt/src/python_context.h
+    #       library/grt/src/python_grtdict.cpp
+    #       library/grt/src/python_grtdict.h
+    #       library/grt/src/python_grtlist.cpp
+    #       library/grt/src/python_grtlist.h
+    #       library/grt/src/python_grtobject.cpp
+    #       library/grt/src/python_grtobject.h
+    #       library/grt/src/python_module.cpp
+    #       library/grt/src/python_module.h
+    #       library/grt/src/serializer.cpp
+    #       library/grt/src/serializer.h
+    #       library/grt/src/unserializer.cpp
+    #       library/grt/src/unserializer.h
+    #       library/grt/stdafx.cpp
+    #       library/grt/stdafx.h
+    #       library/mtemplate/common.h
+    #       library/mtemplate/dictionary.cpp
+    #       library/mtemplate/dictionary.h
+    #       library/mtemplate/modifier.cpp
+    #       library/mtemplate/modifier.h
+    #       library/mtemplate/mtemplate.vcxproj
+    #       library/mtemplate/output.cpp
+    #       library/mtemplate/output.h
+    #       library/mtemplate/stdafx.cpp
+    #       library/mtemplate/stdafx.h
+    #       library/mtemplate/template.cpp
+    #       library/mtemplate/template.h
+    #       library/mtemplate/types.cpp
+    #       library/mtemplate/types.h
+    #       library/parsers/mysql/MySQLBaseLexer.cpp
+    #       library/parsers/mysql/MySQLBaseLexer.h
+    #       library/parsers/mysql/MySQLBaseRecognizer.cpp
+    #       library/parsers/mysql/MySQLBaseRecognizer.h
+    #       library/python/studio/__init__.py
+    #       library/python/studio/change_tracker.py
+    #       library/python/studio/client_utils.py
+    #       library/python/studio/database_object_selector_widget.py
+    #       library/python/studio/database_schema_selector_widget.py
+    #       library/python/studio/db_driver.py
+    #       library/python/studio/db_utils.py
+    #       library/python/studio/exceptions.py
+    #       library/python/studio/graphics/__init__.py
+    #       library/python/studio/graphics/cairo_utils.py
+    #       library/python/studio/graphics/canvas.py
+    #       library/python/studio/graphics/charting.py
+    #       library/python/studio/log.py
+    #       library/python/studio/notifications.py
+    #       library/python/studio/os_utils.py
+    #       library/python/studio/plugins.py
+    #       library/python/studio/profiling.py
+    #       library/python/studio/tcp_utils.py
+    #       library/python/studio/template.py
+    #       library/python/studio/ui.py
+    #       library/python/studio/utils.py
+    #       library/python/studio/wizard_form.py
+    #       library/python/studio/wizard_page_widget.py
+    #       library/python/studio/wizard_progress_page_widget.py
+    #       library/sql.parser/include/lex.h
+    #       library/sql.parser/include/myx_lex_helpers.h
+    #       library/sql.parser/include/myx_sql_parser_public_interface.h
+    #       library/sql.parser/include/myx_sql_tree_item.h
+    #       library/sql.parser/include/myx_statement_parser.h
+    #       library/sql.parser/source/m_string.h
+    #       library/sql.parser/source/my_config.h
+    #       library/sql.parser/source/myx_sql_parser.yy
+    #       library/sql.parser/test/LexerTest.cpp
+    #       library/sql.parser/test/LexerTest.h
+    #       library/sql.parser/test/test.cpp
+    #       library/sql.parser/yy_gen-tool/sql_yacc.yy
+    #       library/sql.parser/yy_gen-tool/sql_yacc.yy.cpp
+    #       library/sql.parser/yy_gen-tool/sql_yacc.yy.h
+    #       library/sql.parser/yy_gen-tool/yy_gen-tool/grammar_tree_item.cpp
+    #       library/sql.parser/yy_gen-tool/yy_gen-tool/grammar_tree_item.h
+    #       library/sql.parser/yy_gen-tool/yy_gen-tool/main.cpp
+    #       library/sql.parser/yy_gen-tool/yy_gen-tool/unistd.h
+    #       library/sql.parser/yy_gen-tool/yy_gen-tool/yy_common.cpp
+    #       library/sql.parser/yy_gen-tool/yy_gen-tool/yy_common.h
+    #       library/sql.parser/yy_purify-tool/sql_yacc.yy
+    #       library/ssh/SSHCommon.cpp
+    #       library/ssh/SSHCommon.h
+    #       library/ssh/SSHSession.cpp
+    #       library/ssh/SSHSession.h
+    #       library/ssh/SSHSftp.cpp
+    #       library/ssh/SSHSftp.h
+    #       library/ssh/SSHTunnelHandler.cpp
+    #       library/ssh/SSHTunnelHandler.h
+    #       library/ssh/SSHTunnelManager.cpp
+    #       library/ssh/SSHTunnelManager.h
+    #       library/ssh/stdafx.cpp
+    #       library/ssh/stdafx.h
+    #       library/ssh/wbssh.vcxproj
+    #       library/sshtunnel/sshtunnel.py
+    #       mac/MySQLStudio/Info.plist
+    #       modules/db.generic/db_generic_migration_grt.py
+    #       modules/db.generic/db_generic_re_grt.py
+    #       modules/db.msaccess/db_msaccess_migration_grt.py
+    #       modules/db.msaccess/db_msaccess_re_grt.py
+    #       modules/db.mssql/db_mssql_grt.py
+    #       modules/db.mssql/db_mssql_migration_grt.py
+    #       modules/db.mssql/unit-tests/db_mssql_test_main.py
+    #       modules/db.mssql/unit-tests/test_db_driver.py
+    #       modules/db.mssql/unit-tests/test_mssql_migration.py
+    #       modules/db.mssql/unit-tests/test_mssql_rev_eng.py
+    #       modules/db.mysql.parser/db.mysql.parser.grt.vcxproj
+    #       modules/db.mysql.parser/src/ObjectListeners.cpp
+    #       modules/db.mysql.parser/src/ObjectListeners.h
+    #       modules/db.mysql.parser/src/mysql_parser_module.cpp
+    #       modules/db.mysql.parser/src/mysql_parser_module.h
+    #       modules/db.mysql.parser/src/stdafx.cpp
+    #       modules/db.mysql.parser/src/stdafx.h
+    #       modules/db.mysql.query/db.mysql.query.grt.vcxproj
+    #       modules/db.mysql.query/src/dbquery.cpp
+    #       modules/db.mysql.query/src/stdafx.cpp
+    #       modules/db.mysql.query/src/stdafx.h
+    #       modules/db.mysql.sqlparser/db.mysql.sqlparser.grt.vcxproj
+    #       modules/db.mysql.sqlparser/src/db.mysql.sqlparser.cpp
+    #       modules/db.mysql.sqlparser/src/mysql_invalid_sql_parser.cpp
+    #       modules/db.mysql.sqlparser/src/mysql_invalid_sql_parser.h
+    #       modules/db.mysql.sqlparser/src/mysql_sql_facade.cpp
+    #       modules/db.mysql.sqlparser/src/mysql_sql_facade.h
+    #       modules/db.mysql.sqlparser/src/mysql_sql_inserts_loader.cpp
+    #       modules/db.mysql.sqlparser/src/mysql_sql_inserts_loader.h
+    #       modules/db.mysql.sqlparser/src/mysql_sql_normalizer.cpp
+    #       modules/db.mysql.sqlparser/src/mysql_sql_normalizer.h
+    #       modules/db.mysql.sqlparser/src/mysql_sql_parser.cpp
+    #       modules/db.mysql.sqlparser/src/mysql_sql_parser.h
+    #       modules/db.mysql.sqlparser/src/mysql_sql_parser_base.cpp
+    #       modules/db.mysql.sqlparser/src/mysql_sql_parser_base.h
+    #       modules/db.mysql.sqlparser/src/mysql_sql_parser_fe.cpp
+    #       modules/db.mysql.sqlparser/src/mysql_sql_parser_fe.h
+    #       modules/db.mysql.sqlparser/src/mysql_sql_parser_public_interface.h
+    #       modules/db.mysql.sqlparser/src/mysql_sql_parser_utils.cpp
+    #       modules/db.mysql.sqlparser/src/mysql_sql_parser_utils.h
+    #       modules/db.mysql.sqlparser/src/mysql_sql_schema_rename.cpp
+    #       modules/db.mysql.sqlparser/src/mysql_sql_schema_rename.h
+    #       modules/db.mysql.sqlparser/src/mysql_sql_script_splitter.cpp
+    #       modules/db.mysql.sqlparser/src/mysql_sql_script_splitter.h
+    #       modules/db.mysql.sqlparser/src/mysql_sql_semantic_check.cpp
+    #       modules/db.mysql.sqlparser/src/mysql_sql_semantic_check.h
+    #       modules/db.mysql.sqlparser/src/mysql_sql_specifics.cpp
+    #       modules/db.mysql.sqlparser/src/mysql_sql_specifics.h
+    #       modules/db.mysql.sqlparser/src/mysql_sql_statement_decomposer.cpp
+    #       modules/db.mysql.sqlparser/src/mysql_sql_statement_decomposer.h
+    #       modules/db.mysql.sqlparser/src/mysql_sql_syntax_check.cpp
+    #       modules/db.mysql.sqlparser/src/mysql_sql_syntax_check.h
+    #       modules/db.mysql/db.mysql.grt.vcxproj
+    #       modules/db.mysql/db_mysql_fe_grt.py
+    #       modules/db.mysql/db_mysql_migration_grt.py
+    #       modules/db.mysql/db_mysql_re_grt.py
+    #       modules/db.mysql/src/db_mysql_catalog_report.cpp
+    #       modules/db.mysql/src/db_mysql_catalog_report.h
+    #       modules/db.mysql/src/db_mysql_diffsqlgen.cpp
+    #       modules/db.mysql/src/db_mysql_diffsqlgen.h
+    #       modules/db.mysql/src/db_mysql_diffsqlgen_grant.h
+    #       modules/db.mysql/src/db_mysql_params.cpp
+    #       modules/db.mysql/src/db_mysql_params.h
+    #       modules/db.mysql/src/db_mysql_public_interface.h
+    #       modules/db.mysql/src/module_db_mysql.cpp
+    #       modules/db.mysql/src/module_db_mysql.h
+    #       modules/db.mysql/src/module_db_mysql_shared_code.h
+    #       modules/db.mysql/src/stdafx.cpp
+    #       modules/db.mysql/src/stdafx.h
+    #       modules/db.postgresql/db_postgresql_migration_grt.py
+    #       modules/db.postgresql/db_postgresql_re_grt.py
+    #       modules/db.sql92/db_sql92_migration_grt.py
+    #       modules/db.sql92/db_sql92_re_grt.py
+    #       modules/db.sqlanywhere/db_sqlanywhere_migration_grt.py
+    #       modules/db.sqlanywhere/db_sqlanywhere_re_grt.py
+    #       modules/db.sqlanywhere/sqlanydbwrapper.py
+    #       modules/db.sqlite/db_sqlite_migration_grt.py
+    #       modules/db.sqlite/db_sqlite_re_grt.py
+    #       modules/db.sybase/db_sybase_migration_grt.py
+    #       modules/db.sybase/db_sybase_re_grt.py
+    #       modules/interfaces/interfaces.h
+    #       modules/interfaces/plugin.h
+    #       modules/interfaces/sqlgenerator.h
+    #       modules/interfaces/wb_model_reporting.h
+    #       modules/interfaces/wbvalidation.h
+    #       modules/sample/src/sample.cpp
+    #       modules/sample/src/stdafx.cpp
+    #       modules/sample/src/stdafx.h
+    #       modules/utilities/src/stdafx.cpp
+    #       modules/utilities/src/stdafx.h
+    #       modules/utilities/src/utilities.cpp
+    #       modules/utilities/utilities.grt.vcxproj
+    #       modules/wb.model/src/reporting.cpp
+    #       modules/wb.model/src/reporting.h
+    #       modules/wb.model/src/reporting_template_variables.h
+    #       modules/wb.model/src/stdafx.cpp
+    #       modules/wb.model/src/stdafx.h
+    #       modules/wb.model/src/wb_model.cpp
+    #       modules/wb.model/src/wb_model.h
+    #       modules/wb.model/src/wb_model_public_interface.h
+    #       modules/wb.model/wb.model.grt.vcxproj
+    #       modules/wb.utils/code_utils_grt.py
+    #       modules/wb.utils/table_templates.py
+    #       modules/wb.utils/table_utils_grt.py
+    #       modules/wb.utils/text_grt.py
+    #       modules/wb.utils/wb_catalog_utils.py
+    #       modules/wb.utils/wb_dev_utils_grt.py
+    #       modules/wb.utils/wb_model_utils.py
+    #       modules/wb.utils/wb_utils_grt.py
+    #       plugins/db.mysql.diff.reporting/backend/db_mysql_diff_reporting.cpp
+    #       plugins/db.mysql.diff.reporting/backend/db_mysql_diff_reporting.h
+    #       plugins/db.mysql.diff.reporting/backend/db_mysql_diff_reporting_public_interface.h
+    #       plugins/db.mysql.diff.reporting/backend/register_plugin.cpp
+    #       plugins/db.mysql.diff.reporting/db.mysql.diff.reporting.wbp.vcxproj
+    #       plugins/db.mysql.diff.reporting/frontend/diff_reporting.cpp
+    #       plugins/db.mysql.diff.reporting/stdafx.cpp
+    #       plugins/db.mysql.diff.reporting/stdafx.h
+    #       plugins/db.mysql.editors/backend/db.mysql.editors.wbp.be.vcxproj
+    #       plugins/db.mysql.editors/backend/mysql_relationship_editor.cpp
+    #       plugins/db.mysql.editors/backend/mysql_relationship_editor.h
+    #       plugins/db.mysql.editors/backend/mysql_routine_editor.cpp
+    #       plugins/db.mysql.editors/backend/mysql_routine_editor.h
+    #       plugins/db.mysql.editors/backend/mysql_routinegroup_editor.cpp
+    #       plugins/db.mysql.editors/backend/mysql_routinegroup_editor.h
+    #       plugins/db.mysql.editors/backend/mysql_schema_editor.cpp
+    #       plugins/db.mysql.editors/backend/mysql_schema_editor.h
+    #       plugins/db.mysql.editors/backend/mysql_support_backend_public_interface.h
+    #       plugins/db.mysql.editors/backend/mysql_table_editor.cpp
+    #       plugins/db.mysql.editors/backend/mysql_table_editor.h
+    #       plugins/db.mysql.editors/backend/mysql_view_editor.cpp
+    #       plugins/db.mysql.editors/backend/mysql_view_editor.h
+    #       plugins/db.mysql.editors/backend/register_plugin.cpp
+    #       plugins/db.mysql.editors/backend/stdafx.cpp
+    #       plugins/db.mysql.editors/backend/stdafx.h
+    #       plugins/db.mysql.editors/linux/mysql_editor_priv_page.cpp
+    #       plugins/db.mysql.editors/linux/mysql_editor_priv_page.h
+    #       plugins/db.mysql.editors/linux/mysql_relationship_editor_fe.cpp
+    #       plugins/db.mysql.editors/linux/mysql_role_editor_fe.cpp
+    #       plugins/db.mysql.editors/linux/mysql_routine_editor_fe.cpp
+    #       plugins/db.mysql.editors/linux/mysql_routinegroup_editor_fe.cpp
+    #       plugins/db.mysql.editors/linux/mysql_table_editor_column_page.cpp
+    #       plugins/db.mysql.editors/linux/mysql_table_editor_column_page.h
+    #       plugins/db.mysql.editors/linux/mysql_table_editor_fe.cpp
+    #       plugins/db.mysql.editors/linux/mysql_table_editor_fe.h
+    #       plugins/db.mysql.editors/linux/mysql_table_editor_fk_page.cpp
+    #       plugins/db.mysql.editors/linux/mysql_table_editor_fk_page.h
+    #       plugins/db.mysql.editors/linux/mysql_table_editor_index_page.cpp
+    #       plugins/db.mysql.editors/linux/mysql_table_editor_index_page.h
+    #       plugins/db.mysql.editors/linux/mysql_table_editor_opt_page.cpp
+    #       plugins/db.mysql.editors/linux/mysql_table_editor_opt_page.h
+    #       plugins/db.mysql.editors/linux/mysql_table_editor_part_page.cpp
+    #       plugins/db.mysql.editors/linux/mysql_table_editor_part_page.h
+    #       plugins/db.mysql.editors/linux/mysql_table_editor_trigger_page.cpp
+    #       plugins/db.mysql.editors/linux/mysql_table_editor_trigger_page.h
+    #       plugins/db.mysql.editors/linux/mysql_user_editor_fe.cpp
+    #       plugins/db.mysql.editors/linux/mysql_view_editor_fe.cpp
+    #       plugins/db.mysql.editors/linux/schema_editor_fe.cpp
+    #       plugins/db.mysql.editors/macosx/DbPrivilegeEditorTab.h
+    #       plugins/db.mysql.editors/macosx/DbPrivilegeEditorTab.mm
+    #       plugins/db.mysql.editors/macosx/MacTableEditorColumnsInformationSource.h
+    #       plugins/db.mysql.editors/macosx/MacTableEditorColumnsInformationSource.mm
+    #       plugins/db.mysql.editors/macosx/MacTableEditorFKColumnsInformationSource.h
+    #       plugins/db.mysql.editors/macosx/MacTableEditorFKColumnsInformationSource.mm
+    #       plugins/db.mysql.editors/macosx/MacTableEditorIndexColumnsInformationSource.h
+    #       plugins/db.mysql.editors/macosx/MacTableEditorIndexColumnsInformationSource.mm
+    #       plugins/db.mysql.editors/macosx/MacTableEditorInformationSource.h
+    #       plugins/db.mysql.editors/macosx/MacTableEditorInformationSource.mm
+    #       plugins/db.mysql.editors/macosx/MySQLRelationshipEditor.h
+    #       plugins/db.mysql.editors/macosx/MySQLRelationshipEditor.mm
+    #       plugins/db.mysql.editors/macosx/MySQLRoutineEditor.h
+    #       plugins/db.mysql.editors/macosx/MySQLRoutineEditor.mm
+    #       plugins/db.mysql.editors/macosx/MySQLRoutineGroupEditor.h
+    #       plugins/db.mysql.editors/macosx/MySQLRoutineGroupEditor.mm
+    #       plugins/db.mysql.editors/macosx/MySQLSchemaEditor.h
+    #       plugins/db.mysql.editors/macosx/MySQLSchemaEditor.mm
+    #       plugins/db.mysql.editors/macosx/MySQLTableEditor.h
+    #       plugins/db.mysql.editors/macosx/MySQLTableEditor.mm
+    #       plugins/db.mysql.editors/macosx/MySQLViewEditor.h
+    #       plugins/db.mysql.editors/macosx/MySQLViewEditor.mm
+    #       plugins/db.mysql.editors/macosx/RoleEditor.h
+    #       plugins/db.mysql.editors/macosx/RoleEditor.mm
+    #       plugins/db.mysql.editors/macosx/UserEditor.h
+    #       plugins/db.mysql.editors/macosx/UserEditor.mm
+    #       plugins/db.mysql.editors/windows/cs/DbMysqlRelationshipEditor.cs
+    #       plugins/db.mysql.editors/windows/cs/DbMysqlRoleEditor.cs
+    #       plugins/db.mysql.editors/windows/cs/DbMysqlRoutineEditor.cs
+    #       plugins/db.mysql.editors/windows/cs/DbMysqlRoutineGroupEditor.cs
+    #       plugins/db.mysql.editors/windows/cs/DbMysqlSchemaEditor.cs
+    #       plugins/db.mysql.editors/windows/cs/DbMysqlTableColumnsListModel.cs
+    #       plugins/db.mysql.editors/windows/cs/DbMysqlTableEditor.cs
+    #       plugins/db.mysql.editors/windows/cs/DbMysqlTableFkColumnListModel.cs
+    #       plugins/db.mysql.editors/windows/cs/DbMysqlTableFkListModel.cs
+    #       plugins/db.mysql.editors/windows/cs/DbMysqlTableIndexColumnsListModel.cs
+    #       plugins/db.mysql.editors/windows/cs/DbMysqlTableIndicesListModel.cs
+    #       plugins/db.mysql.editors/windows/cs/DbMysqlUserEditor.cs
+    #       plugins/db.mysql.editors/windows/cs/DbMysqlViewEditor.cs
+    #       plugins/db.mysql.editors/windows/cs/Properties/AssemblyInfo.cs
+    #       plugins/db.mysql.editors/windows/wrapper/MySQLRelationshipEditorWrapper.cpp
+    #       plugins/db.mysql.editors/windows/wrapper/MySQLRelationshipEditorWrapper.h
+    #       plugins/db.mysql.editors/windows/wrapper/MySQLRoutineEditorWrapper.cpp
+    #       plugins/db.mysql.editors/windows/wrapper/MySQLRoutineEditorWrapper.h
+    #       plugins/db.mysql.editors/windows/wrapper/MySQLRoutineGroupEditorWrapper.cpp
+    #       plugins/db.mysql.editors/windows/wrapper/MySQLRoutineGroupEditorWrapper.h
+    #       plugins/db.mysql.editors/windows/wrapper/MySQLSchemaEditorWrapper.cpp
+    #       plugins/db.mysql.editors/windows/wrapper/MySQLSchemaEditorWrapper.h
+    #       plugins/db.mysql.editors/windows/wrapper/MySQLTableEditorWrapper.cpp
+    #       plugins/db.mysql.editors/windows/wrapper/MySQLTableEditorWrapper.h
+    #       plugins/db.mysql.editors/windows/wrapper/MySQLViewEditorWrapper.cpp
+    #       plugins/db.mysql.editors/windows/wrapper/MySQLViewEditorWrapper.h
+    #       plugins/db.mysql.editors/windows/wrapper/db.mysql.editors.wbp.wr.vcxproj
+    #       plugins/db.mysql.editors/windows/wrapper/stdafx.cpp
+    #       plugins/db.mysql.editors/windows/wrapper/stdafx.h
+    #       plugins/db.mysql/backend/db_alter_script_be.cpp
+    #       plugins/db.mysql/backend/db_alter_script_be.h
+    #       plugins/db.mysql/backend/db_frw_eng_be.cpp
+    #       plugins/db.mysql/backend/db_frw_eng_be.h
+    #       plugins/db.mysql/backend/db_mysql_public_interface.h
+    #       plugins/db.mysql/backend/db_mysql_sql_export.cpp
+    #       plugins/db.mysql/backend/db_mysql_sql_export.h
+    #       plugins/db.mysql/backend/db_mysql_sql_script_sync.cpp
+    #       plugins/db.mysql/backend/db_mysql_sql_script_sync.h
+    #       plugins/db.mysql/backend/db_mysql_sql_sync.cpp
+    #       plugins/db.mysql/backend/db_mysql_sql_sync.h
+    #       plugins/db.mysql/backend/db_mysql_validation_page.cpp
+    #       plugins/db.mysql/backend/db_mysql_validation_page.h
+    #       plugins/db.mysql/backend/db_plugin_be.cpp
+    #       plugins/db.mysql/backend/db_plugin_be.h
+    #       plugins/db.mysql/backend/db_rev_eng_be.cpp
+    #       plugins/db.mysql/backend/db_rev_eng_be.h
+    #       plugins/db.mysql/backend/diff_tree.cpp
+    #       plugins/db.mysql/backend/diff_tree.h
+    #       plugins/db.mysql/backend/register_plugin.cpp
+    #       plugins/db.mysql/backend/sql_import_be.cpp
+    #       plugins/db.mysql/backend/sql_import_be.h
+    #       plugins/db.mysql/backend/wb_plugin_be.cpp
+    #       plugins/db.mysql/backend/wb_plugin_be.h
+    #       plugins/db.mysql/db.mysql.wbp.vcxproj
+    #       plugins/db.mysql/frontend/catalog_validation_page.h
+    #       plugins/db.mysql/frontend/data_source_selector_page.h
+    #       plugins/db.mysql/frontend/db_forward_engineer.cpp
+    #       plugins/db.mysql/frontend/db_forward_engineer_script.cpp
+    #       plugins/db.mysql/frontend/db_reverse_engineer.cpp
+    #       plugins/db.mysql/frontend/db_reverse_engineer_script.cpp
+    #       plugins/db.mysql/frontend/db_reverse_engineer_script.h
+    #       plugins/db.mysql/frontend/db_synchronize_any.cpp
+    #       plugins/db.mysql/frontend/db_synchronize_model.cpp
+    #       plugins/db.mysql/frontend/fetch_schema_contents_multi_page.h
+    #       plugins/db.mysql/frontend/fetch_schema_contents_page.h
+    #       plugins/db.mysql/frontend/fetch_schema_names_multi_page.h
+    #       plugins/db.mysql/frontend/fetch_schema_names_page.h
+    #       plugins/db.mysql/frontend/multi_source_selector_page.h
+    #       plugins/db.mysql/frontend/name_mapping_editor.h
+    #       plugins/db.mysql/frontend/schema_matching_page.cpp
+    #       plugins/db.mysql/frontend/schema_matching_page.h
+    #       plugins/db.mysql/frontend/schema_selection_page.h
+    #       plugins/db.mysql/frontend/synchronize_differences_page.cpp
+    #       plugins/db.mysql/frontend/synchronize_differences_page.h
+    #       plugins/db.mysql/stdafx.cpp
+    #       plugins/db.mysql/stdafx.h
+    #       plugins/db.search/DbSearchFilterPanel.cpp
+    #       plugins/db.search/DbSearchFilterPanel.h
+    #       plugins/db.search/DbSearchPanel.cpp
+    #       plugins/db.search/DbSearchPanel.h
+    #       plugins/db.search/db.search.wbp.be.vcxproj
+    #       plugins/db.search/register_plugin.cpp
+    #       plugins/db.search/stdafx.cpp
+    #       plugins/db.search/stdafx.h
+    #       plugins/migration/backend/DataMigrator.py
+    #       plugins/migration/backend/migration.py
+    #       plugins/migration/copytable/converter.cpp
+    #       plugins/migration/copytable/converter.h
+    #       plugins/migration/copytable/copytable.cpp
+    #       plugins/migration/copytable/copytable.h
+    #       plugins/migration/copytable/main.cpp
+    #       plugins/migration/copytable/python_copy_data_source.cpp
+    #       plugins/migration/copytable/python_copy_data_source.h
+    #       plugins/migration/copytable/stdafx.cpp
+    #       plugins/migration/copytable/stdafx.h
+    #       plugins/migration/copytable/wb.migration.copytable.vcxproj
+    #       plugins/migration/dbcopy/db_copy_grt.py
+    #       plugins/migration/dbcopy/db_copy_main.py
+    #       plugins/migration/dbcopy/db_copy_overview.py
+    #       plugins/migration/dbcopy/db_copy_progress.py
+    #       plugins/migration/dbcopy/db_copy_report.py
+    #       plugins/migration/dbcopy/db_copy_schema_selection.py
+    #       plugins/migration/dbcopy/db_copy_source_target.py
+    #       plugins/migration/doc/conf.py
+    #       plugins/migration/doc/grt.py
+    #       plugins/migration/frontend/datatype_mapping_editor.py
+    #       plugins/migration/frontend/migration_bulk_copy_data.py
+    #       plugins/migration/frontend/migration_data_transfer.py
+    #       plugins/migration/frontend/migration_main.py
+    #       plugins/migration/frontend/migration_object_editing.py
+    #       plugins/migration/frontend/migration_object_migration.py
+    #       plugins/migration/frontend/migration_object_selection.py
+    #       plugins/migration/frontend/migration_overview.py
+    #       plugins/migration/frontend/migration_project_management.py
+    #       plugins/migration/frontend/migration_schema_creation.py
+    #       plugins/migration/frontend/migration_schema_mappings.py
+    #       plugins/migration/frontend/migration_schema_selection.py
+    #       plugins/migration/frontend/migration_source_selection.py
+    #       plugins/migration/frontend/migration_summary.py
+    #       plugins/migration/frontend/migration_toolbars.py
+    #       plugins/migration/frontend/migration_ui_style.py
+    #       plugins/migration/migration_grt.py
+    #       plugins/migration/unit-tests/migration_test_main.py
+    #       plugins/migration/unit-tests/test_migration_script.py
+    #       plugins/migration/unit-tests/test_wbcopytables.py
+    #       plugins/wb.admin/backend/config/gen-opt/option_category_editor.py
+    #       plugins/wb.admin/backend/config/test/wba_new.py
+    #       plugins/wb.admin/backend/unit-tests/ci_test_wb_common.py
+    #       plugins/wb.admin/backend/unit-tests/ci_test_wb_server_management.py
+    #       plugins/wb.admin/backend/unit-tests/grt.py
+    #       plugins/wb.admin/backend/unit-tests/wb_admin_config_file_be_unittests.py
+    #       plugins/wb.admin/backend/wb_admin_config_file_be.py
+    #       plugins/wb.admin/backend/wb_admin_control.py
+    #       plugins/wb.admin/backend/wb_admin_perfschema_instrumentation_be.py
+    #       plugins/wb.admin/backend/wb_admin_security_be.py
+    #       plugins/wb.admin/backend/wb_admin_user_privileges.py
+    #       plugins/wb.admin/backend/wb_common.py
+    #       plugins/wb.admin/backend/wb_log_reader.py
+    #       plugins/wb.admin/backend/wb_server_control.py
+    #       plugins/wb.admin/backend/wb_server_management.py
+    #       plugins/wb.admin/backend/wba_monitor_be.py
+    #       plugins/wb.admin/frontend/wb_admin_config_file_ui.py
+    #       plugins/wb.admin/frontend/wb_admin_configuration_startup.py
+    #       plugins/wb.admin/frontend/wb_admin_connections.py
+    #       plugins/wb.admin/frontend/wb_admin_export.py
+    #       plugins/wb.admin/frontend/wb_admin_export_options.py
+    #       plugins/wb.admin/frontend/wb_admin_grt.py
+    #       plugins/wb.admin/frontend/wb_admin_logs.py
+    #       plugins/wb.admin/frontend/wb_admin_main.py
+    #       plugins/wb.admin/frontend/wb_admin_monitor.py
+    #       plugins/wb.admin/frontend/wb_admin_performance_dashboard.py
+    #       plugins/wb.admin/frontend/wb_admin_perfschema.py
+    #       plugins/wb.admin/frontend/wb_admin_perfschema_instrumentation.py
+    #       plugins/wb.admin/frontend/wb_admin_perfschema_reports.py
+    #       plugins/wb.admin/frontend/wb_admin_security.py
+    #       plugins/wb.admin/frontend/wb_admin_server_status.py
+    #       plugins/wb.admin/frontend/wb_admin_ui_profile.py
+    #       plugins/wb.admin/frontend/wb_admin_utils.py
+    #       plugins/wb.admin/frontend/wb_admin_variables.py
+    #       plugins/wb.admin/frontend/wb_execute_window.py
+    #       plugins/wb.admin/frontend/wba_ssh_ui.py
+    #       plugins/wb.admin/unit-tests/test_wb_log_reader.py
+    #       plugins/wb.admin/unit-tests/wb_admin_test_main.py
+    #       plugins/wb.model.editors/backend/register_plugin.cpp
+    #       plugins/wb.model.editors/backend/stdafx.cpp
+    #       plugins/wb.model.editors/backend/stdafx.h
+    #       plugins/wb.model.editors/backend/wb.model.editors.wbp.be.vcxproj
+    #       plugins/wb.model.editors/backend/wb_editor_backend_public_interface.h
+    #       plugins/wb.model.editors/backend/wb_editor_image.cpp
+    #       plugins/wb.model.editors/backend/wb_editor_image.h
+    #       plugins/wb.model.editors/backend/wb_editor_layer.cpp
+    #       plugins/wb.model.editors/backend/wb_editor_layer.h
+    #       plugins/wb.model.editors/backend/wb_editor_note.cpp
+    #       plugins/wb.model.editors/backend/wb_editor_note.h
+    #       plugins/wb.model.editors/backend/wb_editor_storednote.cpp
+    #       plugins/wb.model.editors/backend/wb_editor_storednote.h
+    #       plugins/wb.model.editors/linux/editor_image_fe.cpp
+    #       plugins/wb.model.editors/linux/editor_layer_fe.cpp
+    #       plugins/wb.model.editors/linux/editor_note_fe.cpp
+    #       plugins/wb.model.editors/linux/editor_stored_note_fe.cpp
+    #       plugins/wb.model.editors/macosx/WbModelImageEditor.h
+    #       plugins/wb.model.editors/macosx/WbModelImageEditor.mm
+    #       plugins/wb.model.editors/macosx/WbModelNoteEditor.h
+    #       plugins/wb.model.editors/macosx/WbModelNoteEditor.mm
+    #       plugins/wb.model.editors/macosx/WbModelStoredNoteEditor.h
+    #       plugins/wb.model.editors/macosx/WbModelStoredNoteEditor.mm
+    #       plugins/wb.model.editors/macosx/WbPhysicalLayerEditor.h
+    #       plugins/wb.model.editors/macosx/WbPhysicalLayerEditor.mm
+    #       plugins/wb.model.editors/windows/cs/ImageEditor.cs
+    #       plugins/wb.model.editors/windows/cs/NoteEditor.cs
+    #       plugins/wb.model.editors/windows/cs/PhysicalLayerEditor.cs
+    #       plugins/wb.model.editors/windows/cs/Properties/AssemblyInfo.cs
+    #       plugins/wb.model.editors/windows/cs/StoredNoteEditor.cs
+    #       plugins/wb.model.editors/windows/cs/UserDatatypesEditor.cs
+    #       plugins/wb.model.editors/windows/wrapper/ImageEditorWrapper.cpp
+    #       plugins/wb.model.editors/windows/wrapper/ImageEditorWrapper.h
+    #       plugins/wb.model.editors/windows/wrapper/LayerEditorWrapper.cpp
+    #       plugins/wb.model.editors/windows/wrapper/LayerEditorWrapper.h
+    #       plugins/wb.model.editors/windows/wrapper/NoteEditorWrapper.cpp
+    #       plugins/wb.model.editors/windows/wrapper/NoteEditorWrapper.h
+    #       plugins/wb.model.editors/windows/wrapper/StoredNoteEditorWrapper.cpp
+    #       plugins/wb.model.editors/windows/wrapper/StoredNoteEditorWrapper.h
+    #       plugins/wb.model.editors/windows/wrapper/stdafx.cpp
+    #       plugins/wb.model.editors/windows/wrapper/stdafx.h
+    #       plugins/wb.model.editors/windows/wrapper/wb.model.editors.wbp.wr.vcxproj
+    #       plugins/wb.model.snippets/include_model_wizard.cpp
+    #       plugins/wb.model.snippets/include_model_wizard.h
+    #       plugins/wb.model.snippets/merge_model.cpp
+    #       plugins/wb.model.snippets/merge_model.h
+    #       plugins/wb.model.snippets/register_plugin.cpp
+    #       plugins/wb.model.snippets/schema_select_form.h
+    #       plugins/wb.model.snippets/stdafx.cpp
+    #       plugins/wb.model.snippets/stdafx.h
+    #       plugins/wb.model.snippets/wb.model.snippets.wbp.vcxproj
+    #       plugins/wb.model.tagging/backend/register_plugin.cpp
+    #       plugins/wb.model.tagging/backend/stdafx.cpp
+    #       plugins/wb.model.tagging/backend/stdafx.h
+    #       plugins/wb.model.tagging/backend/wb_tag_editor.cpp
+    #       plugins/wb.model.tagging/backend/wb_tag_editor.h
+    #       plugins/wb.model.tagging/macosx/WbTagEditor.h
+    #       plugins/wb.model.tagging/macosx/WbTagEditor.mm
+    #       plugins/wb.printing/backend/stdafx.cpp
+    #       plugins/wb.printing/backend/stdafx.h
+    #       plugins/wb.printing/backend/wb.printing.wbp.be.vcxproj
+    #       plugins/wb.printing/backend/wb_module_printing.cpp
+    #       plugins/wb.printing/backend/wb_module_printing.h
+    #       plugins/wb.printing/backend/wb_printing.cpp
+    #       plugins/wb.printing/backend/wb_printing.h
+    #       plugins/wb.printing/linux/wb_printing_linux.cpp
+    #       plugins/wb.printing/macosx/PrintDialog.h
+    #       plugins/wb.printing/macosx/PrintDialog.mm
+    #       plugins/wb.printing/windows/cs/PrintDialog.cs
+    #       plugins/wb.printing/windows/cs/PrintFileDialog.cs
+    #       plugins/wb.printing/windows/cs/PrintPreviewDialog.cs
+    #       plugins/wb.printing/windows/cs/Properties/AssemblyInfo.cs
+    #       plugins/wb.printing/windows/wrapper/WbPrinting.cpp
+    #       plugins/wb.printing/windows/wrapper/WbPrinting.h
+    #       plugins/wb.printing/windows/wrapper/stdafx.cpp
+    #       plugins/wb.printing/windows/wrapper/stdafx.h
+    #       plugins/wb.printing/windows/wrapper/wb.printing.wbp.wr.vcxproj
+    #       plugins/wb.query.analysis/explain_renderer.py
+    #       plugins/wb.query.analysis/optimizer_trace_renderer.py
+    #       plugins/wb.query.analysis/performance_charting.py
+    #       plugins/wb.query.analysis/wb_query_analysis_grt.py
+    #       plugins/wb.sqlide/run_script.py
+    #       plugins/wb.sqlide/sql_reformatter.py
+    #       plugins/wb.sqlide/sqlide_catalogman_ext.py
+    #       plugins/wb.sqlide/sqlide_grt.py
+    #       plugins/wb.sqlide/sqlide_import_spatial.py
+    #       plugins/wb.sqlide/sqlide_power_export_wizard.py
+    #       plugins/wb.sqlide/sqlide_power_import_export_be.py
+    #       plugins/wb.sqlide/sqlide_power_import_wizard.py
+    #       plugins/wb.sqlide/sqlide_resultset_ext.py
+    #       plugins/wb.sqlide/sqlide_schematree_ext.py
+    #       plugins/wb.sqlide/sqlide_tableman_ext.py
+    #       plugins/wb.sqlide/text_output.py
+    #       prefix/MySQLstudio_prefix.h
+    #       prefix/WBExtras_prefix.h
+    #       prefix/_cairo_prefix.h
+    #       prefix/_mforms_prefix.h
+    #       prefix/cdbc_prefix.h
+    #       prefix/db.mysql.diff.reporting.wbp_prefix.h
+    #       prefix/db.mysql.editors.wbp_prefix.h
+    #       prefix/db.mysql.editors_prefix.h
+    #       prefix/db.mysql.grt_prefix.h
+    #       prefix/db.mysql.parser.grt_prefix.h
+    #       prefix/db.mysql.query.grt_prefix.h
+    #       prefix/db.mysql.sqlparser.grt_prefix.h
+    #       prefix/db.mysql.wbp_prefix.h
+    #       prefix/db.search.wbp_prefix.h
+    #       prefix/genobj_prefix.h
+    #       prefix/genwrap_prefix.h
+    #       prefix/grt_prefix.h
+    #       prefix/mforms_prefix.h
+    #       prefix/mtemplate_prefix.h
+    #       prefix/mysql.canvas_prefix.h
+    #       prefix/mysql.parser_prefix.h
+    #       prefix/parsers_prefix.h
+    #       prefix/sql.parser_prefix.h
+    #       prefix/utilities.grt_prefix.h
+    #       prefix/wb.model.advfind.wbp_prefix.h
+    #       prefix/wb.model.editors.wbp_prefix.h
+    #       prefix/wb.model.editors_prefix.h
+    #       prefix/wb.model.grt_prefix.h
+    #       prefix/wb.model.reporting.wbp_prefix.h
+    #       prefix/wb.model.snippets.wbp_prefix.h
+    #       prefix/wb.mysql.import.grt_prefix.h
+    #       prefix/wb.mysql.validation.grt_prefix.h
+    #       prefix/wb.ng.grt.prefix.h
+    #       prefix/wb.ng.wbp_prefix.h
+    #       prefix/wb.printing.wbp_prefix.h
+    #       prefix/wb.printing_prefix.h
+    #       prefix/wb.validation.grt_prefix.h
+    #       prefix/wbbase_prefix.h
+    #       prefix/wbcopytables_prefix.h
+    #       prefix/wbprivate.be_prefix.h
+    #       prefix/wbpublic.be_prefix.h
+    #       prefix/wbssh_prefix.h
+    #       prefix/wbtests_prefix.h
+    #       res/scripts/python/db_utils.py
+    #       res/scripts/python/grt_python_debugger.py
+    #       res/scripts/python/mysqlwbmeb.py
+    #       res/scripts/python/wb.py
+    #       res/scripts/python/wbadminhelper.py
+    #       res/scripts/sys/after_setup.sql
+    #       res/scripts/sys/before_setup.sql
+    #       res/scripts/sys/functions/extract_schema_from_file_name.sql
+    #       res/scripts/sys/functions/extract_table_from_file_name.sql
+    #       res/scripts/sys/functions/format_bytes.sql
+    #       res/scripts/sys/functions/format_path.sql
+    #       res/scripts/sys/functions/format_statement.sql
+    #       res/scripts/sys/functions/format_time.sql
+    #       res/scripts/sys/functions/ps_is_account_enabled.sql
+    #       res/scripts/sys/functions/ps_is_account_enabled_57.sql
+    #       res/scripts/sys/functions/ps_is_consumer_enabled.sql
+    #       res/scripts/sys/functions/ps_is_instrument_default_enabled.sql
+    #       res/scripts/sys/functions/ps_is_instrument_default_timed.sql
+    #       res/scripts/sys/functions/ps_is_thread_instrumented.sql
+    #       res/scripts/sys/functions/ps_thread_id.sql
+    #       res/scripts/sys/functions/ps_thread_stack.sql
+    #       res/scripts/sys/functions/sys_get_config.sql
+    #       res/scripts/sys/generate_sql_file.sh
+    #       res/scripts/sys/procedures/create_synonym_db.sql
+    #       res/scripts/sys/procedures/ps_setup_disable_background_threads.sql
+    #       res/scripts/sys/procedures/ps_setup_disable_consumer.sql
+    #       res/scripts/sys/procedures/ps_setup_disable_consumers.sql
+    #       res/scripts/sys/procedures/ps_setup_disable_instrument.sql
+    #       res/scripts/sys/procedures/ps_setup_disable_thread.sql
+    #       res/scripts/sys/procedures/ps_setup_enable_background_threads.sql
+    #       res/scripts/sys/procedures/ps_setup_enable_consumer.sql
+    #       res/scripts/sys/procedures/ps_setup_enable_consumers.sql
+    #       res/scripts/sys/procedures/ps_setup_enable_instrument.sql
+    #       res/scripts/sys/procedures/ps_setup_enable_thread.sql
+    #       res/scripts/sys/procedures/ps_setup_reload_saved.sql
+    #       res/scripts/sys/procedures/ps_setup_reset_to_default.sql
+    #       res/scripts/sys/procedures/ps_setup_reset_to_default_57.sql
+    #       res/scripts/sys/procedures/ps_setup_reset_to_default_57_after.sql
+    #       res/scripts/sys/procedures/ps_setup_reset_to_default_57_before.sql
+    #       res/scripts/sys/procedures/ps_setup_save.sql
+    #       res/scripts/sys/procedures/ps_setup_show_disabled.sql
+    #       res/scripts/sys/procedures/ps_setup_show_disabled_consumers.sql
+    #       res/scripts/sys/procedures/ps_setup_show_disabled_instruments.sql
+    #       res/scripts/sys/procedures/ps_setup_show_enabled.sql
+    #       res/scripts/sys/procedures/ps_setup_show_enabled_consumers.sql
+    #       res/scripts/sys/procedures/ps_setup_show_enabled_instruments.sql
+    #       res/scripts/sys/procedures/ps_statement_avg_latency_histogram.sql
+    #       res/scripts/sys/procedures/ps_trace_statement_digest.sql
+    #       res/scripts/sys/procedures/ps_trace_thread.sql
+    #       res/scripts/sys/procedures/ps_truncate_all_tables.sql
+    #       res/scripts/sys/sys_56.sql
+    #       res/scripts/sys/sys_57.sql
+    #       res/scripts/sys/tables/sys_config.sql
+    #       res/scripts/sys/tables/sys_config_data.sql
+    #       res/scripts/sys/triggers/sys_config_insert_set_user.sql
+    #       res/scripts/sys/triggers/sys_config_update_set_user.sql
+    #       res/scripts/sys/views/i_s/innodb_buffer_stats_by_schema.sql
+    #       res/scripts/sys/views/i_s/innodb_buffer_stats_by_table.sql
+    #       res/scripts/sys/views/i_s/innodb_lock_waits.sql
+    #       res/scripts/sys/views/i_s/schema_object_overview.sql
+    #       res/scripts/sys/views/i_s/x_innodb_buffer_stats_by_schema.sql
+    #       res/scripts/sys/views/i_s/x_innodb_buffer_stats_by_table.sql
+    #       res/scripts/sys/views/i_s/x_innodb_lock_waits.sql
+    #       res/scripts/sys/views/p_s/host_summary.sql
+    #       res/scripts/sys/views/p_s/host_summary_57.sql
+    #       res/scripts/sys/views/p_s/host_summary_by_file_io.sql
+    #       res/scripts/sys/views/p_s/host_summary_by_file_io_type.sql
+    #       res/scripts/sys/views/p_s/host_summary_by_stages.sql
+    #       res/scripts/sys/views/p_s/host_summary_by_statement_latency.sql
+    #       res/scripts/sys/views/p_s/host_summary_by_statement_type.sql
+    #       res/scripts/sys/views/p_s/io_by_thread_by_latency.sql
+    #       res/scripts/sys/views/p_s/io_global_by_file_by_bytes.sql
+    #       res/scripts/sys/views/p_s/io_global_by_file_by_latency.sql
+    #       res/scripts/sys/views/p_s/io_global_by_wait_by_bytes.sql
+    #       res/scripts/sys/views/p_s/io_global_by_wait_by_latency.sql
+    #       res/scripts/sys/views/p_s/latest_file_io.sql
+    #       res/scripts/sys/views/p_s/memory_by_host_by_current_bytes.sql
+    #       res/scripts/sys/views/p_s/memory_by_thread_by_current_bytes.sql
+    #       res/scripts/sys/views/p_s/memory_by_user.sql
+    #       res/scripts/sys/views/p_s/memory_by_user_by_current_bytes.sql
+    #       res/scripts/sys/views/p_s/memory_global_by_current_allocated.sql
+    #       res/scripts/sys/views/p_s/memory_global_by_current_bytes.sql
+    #       res/scripts/sys/views/p_s/memory_global_total.sql
+    #       res/scripts/sys/views/p_s/processlist.sql
+    #       res/scripts/sys/views/p_s/processlist_57.sql
+    #       res/scripts/sys/views/p_s/ps_check_lost_instrumentation.sql
+    #       res/scripts/sys/views/p_s/schema_index_statistics.sql
+    #       res/scripts/sys/views/p_s/schema_table_statistics.sql
+    #       res/scripts/sys/views/p_s/schema_table_statistics_with_buffer.sql
+    #       res/scripts/sys/views/p_s/schema_tables_with_full_table_scans.sql
+    #       res/scripts/sys/views/p_s/schema_unused_indexes.sql
+    #       res/scripts/sys/views/p_s/statement_analysis.sql
+    #       res/scripts/sys/views/p_s/statements_with_errors_or_warnings.sql
+    #       res/scripts/sys/views/p_s/statements_with_full_table_scans.sql
+    #       res/scripts/sys/views/p_s/statements_with_runtimes_in_95th_percentile.sql
+    #       res/scripts/sys/views/p_s/statements_with_sorting.sql
+    #       res/scripts/sys/views/p_s/statements_with_temp_tables.sql
+    #       res/scripts/sys/views/p_s/user_summary.sql
+    #       res/scripts/sys/views/p_s/user_summary_57.sql
+    #       res/scripts/sys/views/p_s/user_summary_by_file_io.sql
+    #       res/scripts/sys/views/p_s/user_summary_by_file_io_type.sql
+    #       res/scripts/sys/views/p_s/user_summary_by_stages.sql
+    #       res/scripts/sys/views/p_s/user_summary_by_statement_latency.sql
+    #       res/scripts/sys/views/p_s/user_summary_by_statement_type.sql
+    #       res/scripts/sys/views/p_s/wait_classes_global_by_avg_latency.sql
+    #       res/scripts/sys/views/p_s/wait_classes_global_by_latency.sql
+    #       res/scripts/sys/views/p_s/waits_by_host_by_latency.sql
+    #       res/scripts/sys/views/p_s/waits_by_user_by_latency.sql
+    #       res/scripts/sys/views/p_s/waits_global_by_latency.sql
+    #       res/scripts/sys/views/p_s/x_host_summary.sql
+    #       res/scripts/sys/views/p_s/x_host_summary_57.sql
+    #       res/scripts/sys/views/p_s/x_host_summary_by_file_io.sql
+    #       res/scripts/sys/views/p_s/x_host_summary_by_file_io_type.sql
+    #       res/scripts/sys/views/p_s/x_host_summary_by_stages.sql
+    #       res/scripts/sys/views/p_s/x_host_summary_by_statement_latency.sql
+    #       res/scripts/sys/views/p_s/x_host_summary_by_statement_type.sql
+    #       res/scripts/sys/views/p_s/x_io_by_thread_by_latency.sql
+    #       res/scripts/sys/views/p_s/x_io_global_by_file_by_bytes.sql
+    #       res/scripts/sys/views/p_s/x_io_global_by_file_by_latency.sql
+    #       res/scripts/sys/views/p_s/x_io_global_by_wait_by_bytes.sql
+    #       res/scripts/sys/views/p_s/x_io_global_by_wait_by_latency.sql
+    #       res/scripts/sys/views/p_s/x_latest_file_io.sql
+    #       res/scripts/sys/views/p_s/x_memory_by_host_by_current_bytes.sql
+    #       res/scripts/sys/views/p_s/x_memory_by_thread_by_current_bytes.sql
+    #       res/scripts/sys/views/p_s/x_memory_by_user_by_current_bytes.sql
+    #       res/scripts/sys/views/p_s/x_memory_global_by_current_bytes.sql
+    #       res/scripts/sys/views/p_s/x_memory_global_total.sql
+    #       res/scripts/sys/views/p_s/x_processlist.sql
+    #       res/scripts/sys/views/p_s/x_processlist_57.sql
+    #       res/scripts/sys/views/p_s/x_ps_digest_95th_percentile_by_avg_us.sql
+    #       res/scripts/sys/views/p_s/x_ps_digest_avg_latency_distribution.sql
+    #       res/scripts/sys/views/p_s/x_ps_schema_table_statistics_io.sql
+    #       res/scripts/sys/views/p_s/x_schema_index_statistics.sql
+    #       res/scripts/sys/views/p_s/x_schema_table_statistics.sql
+    #       res/scripts/sys/views/p_s/x_schema_table_statistics_with_buffer.sql
+    #       res/scripts/sys/views/p_s/x_schema_tables_with_full_table_scans.sql
+    #       res/scripts/sys/views/p_s/x_statement_analysis.sql
+    #       res/scripts/sys/views/p_s/x_statements_with_errors_or_warnings.sql
+    #       res/scripts/sys/views/p_s/x_statements_with_full_table_scans.sql
+    #       res/scripts/sys/views/p_s/x_statements_with_runtimes_in_95th_percentile.sql
+    #       res/scripts/sys/views/p_s/x_statements_with_sorting.sql
+    #       res/scripts/sys/views/p_s/x_statements_with_temp_tables.sql
+    #       res/scripts/sys/views/p_s/x_user_summary.sql
+    #       res/scripts/sys/views/p_s/x_user_summary_57.sql
+    #       res/scripts/sys/views/p_s/x_user_summary_by_file_io.sql
+    #       res/scripts/sys/views/p_s/x_user_summary_by_file_io_type.sql
+    #       res/scripts/sys/views/p_s/x_user_summary_by_stages.sql
+    #       res/scripts/sys/views/p_s/x_user_summary_by_statement_latency.sql
+    #       res/scripts/sys/views/p_s/x_user_summary_by_statement_type.sql
+    #       res/scripts/sys/views/p_s/x_wait_classes_global_by_avg_latency.sql
+    #       res/scripts/sys/views/p_s/x_wait_classes_global_by_latency.sql
+    #       res/scripts/sys/views/p_s/x_waits_by_host_by_latency.sql
+    #       res/scripts/sys/views/p_s/x_waits_by_user_by_latency.sql
+    #       res/scripts/sys/views/p_s/x_waits_global_by_latency.sql
+    #       res/scripts/vbs/mysqlwbmeb.vbs
+    #       testing/TestingBackend/pch.cpp
+    #       testing/TestingBackend/test.cpp
+    #       testing/TestingFrontend/test.cpp
+    #       testing/TestingLibrary/pch.cpp
+    #       testing/TestingLibrary/test.cpp
+    #       testing/TestingModules/pch.cpp
+    #       testing/TestingModules/test.cpp
+    #       testing/TestingPlugins/pch.cpp
+    #       testing/TestingPlugins/test.cpp
+    #       testing/TestingTools/test.cpp
+    #       testing/test-suite/main.cpp
+    #       testing/test-suite/pch.cpp
+    #       testing/test-suite/pch.h
+    #       testing/test-suite/tests/backend/wbprivate/sqlide/wb_live_schema_tree_specs.cpp
+    #       testing/test-suite/tests/backend/wbprivate/sqlide/wb_sql_editor_form_specs.cpp
+    #       testing/test-suite/tests/backend/wbprivate/sqlide/wb_sql_editor_help_specs.cpp
+    #       testing/test-suite/tests/backend/wbprivate/studio/overview_specs.cpp
+    #       testing/test-suite/tests/backend/wbprivate/studio/ssh_specs.cpp
+    #       testing/test-suite/tests/backend/wbprivate/studio/wb_context_specs.cpp
+    #       testing/test-suite/tests/backend/wbprivate/studio/wb_copy_paste_specs.cpp
+    #       testing/test-suite/tests/backend/wbprivate/studio/wb_lowlevel_specs.cpp
+    #       testing/test-suite/tests/backend/wbprivate/studio/wb_model_file_specs.cpp
+    #       testing/test-suite/tests/backend/wbprivate/studio/wb_module_specs.cpp
+    #       testing/test-suite/tests/backend/wbprivate/studio/wb_undo_diagram_specs.cpp
+    #       testing/test-suite/tests/backend/wbprivate/studio/wb_undo_editors_specs.cpp
+    #       testing/test-suite/tests/backend/wbprivate/studio/wb_undo_helpers.h
+    #       testing/test-suite/tests/backend/wbprivate/studio/wb_undo_others_specs.cpp
+    #       testing/test-suite/tests/backend/wbpublic/grt/common_specs.cpp
+    #       testing/test-suite/tests/backend/wbpublic/grt/grt_dispatcher_specs.cpp
+    #       testing/test-suite/tests/backend/wbpublic/grt/grt_inspector_value_specs.cpp
+    #       testing/test-suite/tests/backend/wbpublic/grt/nodeid_specs.cpp
+    #       testing/test-suite/tests/backend/wbpublic/grt/shell_specs.cpp
+    #       testing/test-suite/tests/backend/wbpublic/grt/tree_model_specs.cpp
+    #       testing/test-suite/tests/backend/wbpublic/grtdb/editor_table_specs.cpp
+    #       testing/test-suite/tests/backend/wbpublic/grtdb/table_inserts_specs.cpp
+    #       testing/test-suite/tests/backend/wbpublic/sqlide/recordset_specs.cpp
+    #       testing/test-suite/tests/backend/wbpublic/sqlide/sql_editor_be_autocomplete_specs.cpp
+    #       testing/test-suite/tests/library/base/commandlineparser_specs.cpp
+    #       testing/test-suite/tests/library/base/config_file_specs.cpp
+    #       testing/test-suite/tests/library/base/fileutilities_specs.cpp
+    #       testing/test-suite/tests/library/base/sqlstring_specs.cpp
+    #       testing/test-suite/tests/library/base/stringutilities_specs.cpp
+    #       testing/test-suite/tests/library/base/threading_specs.cpp
+    #       testing/test-suite/tests/library/base/utf8string_specs.cpp
+    #       testing/test-suite/tests/library/cdbc/dbc_connection_specs.cpp
+    #       testing/test-suite/tests/library/cdbc/dbc_general_specs.cpp
+    #       testing/test-suite/tests/library/cdbc/dbc_metadata_specs.cpp
+    #       testing/test-suite/tests/library/cdbc/dbc_result_set_specs.cpp
+    #       testing/test-suite/tests/library/cdbc/dbc_statement_specs.cpp
+    #       testing/test-suite/tests/library/forms/code_editor_specs.cpp
+    #       testing/test-suite/tests/library/forms/stub/src/stub_app.cpp
+    #       testing/test-suite/tests/library/forms/stub/src/stub_base.cpp
+    #       testing/test-suite/tests/library/forms/stub/src/stub_base.mm
+    #       testing/test-suite/tests/library/forms/stub/src/stub_drawbox.cpp
+    #       testing/test-suite/tests/library/forms/stub/src/stub_form.cpp
+    #       testing/test-suite/tests/library/forms/stub/src/stub_listbox.cpp
+    #       testing/test-suite/tests/library/forms/stub/src/stub_menu.cpp
+    #       testing/test-suite/tests/library/forms/stub/src/stub_mforms.cpp
+    #       testing/test-suite/tests/library/forms/stub/src/stub_selector.cpp
+    #       testing/test-suite/tests/library/forms/stub/src/stub_textbox.cpp
+    #       testing/test-suite/tests/library/forms/stub/src/stub_textentry.cpp
+    #       testing/test-suite/tests/library/forms/stub/src/stub_treenode.cpp
+    #       testing/test-suite/tests/library/forms/stub/src/stub_utilities.cpp
+    #       testing/test-suite/tests/library/forms/stub/src/stub_view.cpp
+    #       testing/test-suite/tests/library/forms/stub/src/stub_wizard.cpp
+    #       testing/test-suite/tests/library/forms/stub/stub_app.h
+    #       testing/test-suite/tests/library/forms/stub/stub_base.h
+    #       testing/test-suite/tests/library/forms/stub/stub_box.h
+    #       testing/test-suite/tests/library/forms/stub/stub_button.h
+    #       testing/test-suite/tests/library/forms/stub/stub_checkbox.h
+    #       testing/test-suite/tests/library/forms/stub/stub_codeeditor.h
+    #       testing/test-suite/tests/library/forms/stub/stub_container.h
+    #       testing/test-suite/tests/library/forms/stub/stub_drawbox.h
+    #       testing/test-suite/tests/library/forms/stub/stub_filechooser.h
+    #       testing/test-suite/tests/library/forms/stub/stub_form.h
+    #       testing/test-suite/tests/library/forms/stub/stub_hypertext.h
+    #       testing/test-suite/tests/library/forms/stub/stub_imagebox.h
+    #       testing/test-suite/tests/library/forms/stub/stub_label.h
+    #       testing/test-suite/tests/library/forms/stub/stub_listbox.h
+    #       testing/test-suite/tests/library/forms/stub/stub_menu.h
+    #       testing/test-suite/tests/library/forms/stub/stub_menuitem.h
+    #       testing/test-suite/tests/library/forms/stub/stub_mforms.h
+    #       testing/test-suite/tests/library/forms/stub/stub_panel.h
+    #       testing/test-suite/tests/library/forms/stub/stub_popup.h
+    #       testing/test-suite/tests/library/forms/stub/stub_progressbar.h
+    #       testing/test-suite/tests/library/forms/stub/stub_radiobutton.h
+    #       testing/test-suite/tests/library/forms/stub/stub_scrollpanel.h
+    #       testing/test-suite/tests/library/forms/stub/stub_selector.h
+    #       testing/test-suite/tests/library/forms/stub/stub_splitter.h
+    #       testing/test-suite/tests/library/forms/stub/stub_table.h
+    #       testing/test-suite/tests/library/forms/stub/stub_tabview.h
+    #       testing/test-suite/tests/library/forms/stub/stub_textbox.h
+    #       testing/test-suite/tests/library/forms/stub/stub_textentry.h
+    #       testing/test-suite/tests/library/forms/stub/stub_toolbar.h
+    #       testing/test-suite/tests/library/forms/stub/stub_treenode.h
+    #       testing/test-suite/tests/library/forms/stub/stub_treeview.h
+    #       testing/test-suite/tests/library/forms/stub/stub_utilities.h
+    #       testing/test-suite/tests/library/forms/stub/stub_view.h
+    #       testing/test-suite/tests/library/forms/stub/stub_webbrowser.h
+    #       testing/test-suite/tests/library/forms/stub/stub_wizard.h
+    #       testing/test-suite/tests/library/forms/utilities_specs.cpp
+    #       testing/test-suite/tests/library/grt/comparer_specs.cpp
+    #       testing/test-suite/tests/library/grt/diff_tree_specs.cpp
+    #       testing/test-suite/tests/library/grt/grtdiff_alter_specs.cpp
+    #       testing/test-suite/tests/library/grt/grtdiff_db_specs.cpp
+    #       testing/test-suite/tests/library/grt/grtlistdiff_specs.cpp
+    #       testing/test-suite/tests/library/grt/grtpp_serialization_specs.cpp
+    #       testing/test-suite/tests/library/grt/grtpp_specs.cpp
+    #       testing/test-suite/tests/library/grt/grtpp_util_specs.cpp
+    #       testing/test-suite/tests/library/grt/modulenative_specs.cpp
+    #       testing/test-suite/tests/library/grt/object_specs.cpp
+    #       testing/test-suite/tests/library/grt/struct_specs.cpp
+    #       testing/test-suite/tests/library/grt/sync_profile_specs.cpp
+    #       testing/test-suite/tests/library/grt/test_modules.h
+    #       testing/test-suite/tests/library/grt/value_specs.cpp
+    #       testing/test-suite/tests/library/mtemplates/mtemplate_specs.cpp
+    #       testing/test-suite/tests/library/mysql.canvas/mysqlcanvas_specs.cpp
+    #       testing/test-suite/tests/library/parsers/mysql_parser_specs.cpp
+    #       testing/test-suite/tests/library/sql.parser/sqlparser_specs.cpp
+    #       testing/test-suite/tests/modules/db.mysql.parser/mysql_parser_module_specs.cpp
+    #       testing/test-suite/tests/modules/db.mysql.parser/parse_datatypes_specs.cpp
+    #       testing/test-suite/tests/modules/db.mysql.sqlparser/mysql_invalid_sql_parser_specs.cpp
+    #       testing/test-suite/tests/modules/db.mysql.sqlparser/mysql_sql_facade_specs.cpp
+    #       testing/test-suite/tests/modules/db.mysql.sqlparser/mysql_sql_parser_specs.cpp
+    #       testing/test-suite/tests/modules/db.mysql.sqlparser/mysql_sql_statement_decomposer_specs.cpp
+    #       testing/test-suite/tests/modules/db.mysql/db_mysql_gen_grant_specs.cpp
+    #       testing/test-suite/tests/modules/db.mysql/sql_create_specs.cpp
+    #       testing/test-suite/tests/plugins/db.mysql.editors/backend/mysql_routinegroup_editor_specs.cpp
+    #       testing/test-suite/tests/plugins/db.mysql.editors/backend/mysql_table_editor_specs.cpp
+    #       testing/test-suite/tests/plugins/db.mysql/backend/db_mysql_plugin_specs.cpp
+    #       testing/test-suite/tests/plugins/db.mysql/backend/db_mysql_sql_export_specs.cpp
+    #       testing/test-suite/tests/plugins/db.mysql/backend/model_diff_apply_specs.cpp
+    #       tools/CMakeLists.txt
+    #       tools/admin_helper/admin_helper.vcxproj
+    #       tools/admin_helper/src/admin_helper.cpp
+    #       tools/admin_helper/src/stdafx.cpp
+    #       tools/admin_helper/src/stdafx.h
+    #       tools/get_wb_version.sh
+    #       tools/mga/src/windows/mga.wr/AssemblyInfo.cpp
+    #       tools/test-gui/macOS/src/Assets.xcassets/AppIcon.appiconset/Contents.json
+    #       tools/test-gui/macOS/src/Info.plist
+    #       win/mysql_studio.wr/ApplicationController.h
+
+[33mcommit 768156a9446f9be96d605455cf0c6a797bc3a508[m
+Author: DanteX <dante@dev4fun.net>
+Date:   Mon Mar 23 16:49:15 2026 +0100
+
+    updated icons
+
+[33mcommit 102654c068c6ff87c1874b092645a25f0c6fa595[m
+Author: DanteX <dante@dev4fun.net>
+Date:   Fri Mar 20 22:40:09 2026 +0100
+
+    change icons
+
+[33mcommit 3354c76b1588a60747745e15787b0d161743499f[m
+Author: Marcin Marek <marcin@dev4fun.net>
+Date:   Sun Mar 15 14:08:49 2026 +0100
+
+    added dev4fun copyright to files
+
+[33mcommit ffff3e228b791b02ff303b731bfaf5d5360ecfaa[m
+Author: Marcin Marek <marcin@dev4fun.net>
+Date:   Sun Mar 15 13:02:13 2026 +0100
+
+    add clang tidy to source
+
+[33mcommit 8d0c301304568a6b6f7e31db39a9918ada716624[m
+Author: DanteX <dante@dev4fun.net>
+Date:   Sat Mar 14 14:03:31 2026 +0100
+
+    clean repo
+
+[33mcommit 6a139df89b0754456f4a58039856d38d17b971c9[m
+Author: Marcin Marek <marcin@dev4fun.net>
+Date:   Fri Mar 13 16:27:40 2026 +0100
+
+    docker with mysql for testing
+
+[33mcommit 6961d168e01e1a40d7badbc6aa85c4743f5b8674[m
+Author: Marcin Marek <marcin@dev4fun.net>
+Date:   Fri Mar 13 15:06:07 2026 +0100
+
+    test
+
+[33mcommit 8f6fccc38ae23eb452c6be13863fba96208ab147[m
+Author: Marcin Marek <marcin@dev4fun.net>
+Date:   Fri Mar 13 15:03:53 2026 +0100
+
+    build fix
+
+[33mcommit 1c36595c3e5e21662ea8d264fb11aa99b029785f[m
+Author: Marcin Marek <marcin@dev4fun.net>
+Date:   Fri Mar 13 14:50:12 2026 +0100
+
+    build fix
+
+[33mcommit 8d602f6029f0dfd5bcb93605cf6bcc963a333278[m
+Author: Marcin Marek <marcin@dev4fun.net>
+Date:   Fri Mar 13 14:38:26 2026 +0100
+
+    Stop tracking build artifacts
+
+[33mcommit bafdef9a749a5a6cb67f34e3a7c18188183a9f80[m
+Author: Marcin Marek <marcin@dev4fun.net>
+Date:   Fri Mar 13 14:34:24 2026 +0100
+
+    fix compilation and warnings
+
+[33mcommit f98bf6de9ac9a0ec72ce86eacef9e241722583b6[m
+Author: Marcin Marek <marcin@dev4fun.net>
+Date:   Fri Mar 13 14:30:14 2026 +0100
+
+    fix compilation and warnings
+
+[33mcommit 5b67bc8a6127e6fe6961251d5dbc4d60a87fa9b6[m
+Author: Marcin Marek <marcin@dev4fun.net>
+Date:   Fri Mar 13 14:13:12 2026 +0100
+
+    code clean, fix compilation and warnings
+
+[33mcommit 7d435477af47336c938da2af5c5337d62845170c[m
+Author: Marcin Marek <marcin@dev4fun.net>
+Date:   Fri Mar 13 14:04:56 2026 +0100
+
+    port unittesting to google tests, fix compilation and warnings
+
+[33mcommit ee00d67338db2a7e1b6cee9cec4fbac2aeb8cebd[m
+Author: Marcin Marek <marcin@dev4fun.net>
+Date:   Wed Mar 11 21:48:55 2026 +0100
+
+    remove and reorder folders inside build, clean mga and other not needed folders
+
+[33mcommit 81ca2b076bf875376049b6d948779bd34f479f45[m
+Author: marcin Marek <marcin@dev4fun.net>
+Date:   Wed Mar 11 21:26:24 2026 +0100
+
+    fixed compilation script for linux ubuntu
+
+[33mcommit 770cbee734fc40dd1e0b6fa7ed9845f466eaea98[m
+Author: marcin Marek <marcin@dev4fun.net>
+Date:   Wed Mar 11 18:54:41 2026 +0100
+
+    fixed compilation script for linux ubuntu
+
+[33mcommit 25784c41eb352b1653745c41fa84574f46f592ab[m
+Merge: f8c0fdaf 959d218c
+Author: marcin Marek <marcin@dev4fun.net>
+Date:   Wed Mar 11 17:30:43 2026 +0100
+
+    Merge branch 'master' into develop
+
+[33mcommit 03598d93cd126e42c6c8d23e741ccff33d4b562d[m
+Author: marcin Marek <marcin@dev4fun.net>
+Date:   Wed Mar 11 17:24:12 2026 +0100
+
+    added install script of dependencies for linux ubuntu
+
+[33mcommit 959d218c2c6dc98778160b6df606ca5b8ee0f6c5[m
+Author: marcin Marek <marcin@dev4fun.net>
+Date:   Wed Mar 11 16:49:40 2026 +0100
+
+    added build scriopt for linux
+
+[33mcommit d3d134443c92ce2a9b35e117ab8b5202e9748c7f[m
+Author: marcin Marek <marcin@dev4fun.net>
+Date:   Wed Mar 11 16:49:40 2026 +0100
+
+    added build scriopt for linux
+
+[33mcommit f8c0fdafcc7cd1e64fc5d2ce88c943346a451f28[m
+Author: DanteX <dante@dev4fun.net>
+Date:   Tue Nov 11 21:35:42 2025 +0100
+
+    unittest refactoring continue
+
+[33mcommit b414f8928e507a2f1671b05d3d24de2bd6dc9930[m
+Author: DanteX <dante@dev4fun.net>
+Date:   Sun Nov 9 23:12:48 2025 +0100
+
+    unit testing refactoring
+
+[33mcommit 228077eedad9bfd66fbcd119b73313acb434173a[m
+Author: DanteX <dante@dev4fun.net>
+Date:   Thu Nov 6 21:50:08 2025 +0100
+
+    some changes
+
+[33mcommit 879c4f9c02383841bac96795edf4deb874eb62d6[m
+Author: DanteX <dante@dev4fun.net>
+Date:   Thu Nov 6 21:48:45 2025 +0100
+
+    enable high dpi
+    
+    Added a DpiHelper class that:
+    - Prefers Per-Monitor v2 DPI awareness on Windows 10 1607+ via SetProcessDpiAwarenessContext.
+    - Falls back to Per-Monitor DPI on Windows 8.1+ via SetProcessDpiAwareness.
+    - Falls back to system DPI awareness (Vista+) via SetProcessDPIAware.
+    - Called DpiHelper.EnableHighDpi() at the very start of Main, before any Windows Forms calls.
+    - Added using System.Runtime.InteropServices for the P/Invoke.
+
+[33mcommit fdb254cfb3c183deba91e8312e35fd04ebe5e6ee[m
+Author: DanteX <dante@dev4fun.net>
+Date:   Sun Nov 2 11:12:05 2025 +0100
+
+    convert to google test framework, continue
+
+[33mcommit d84b5625960033f54e6c68bdb3f4283342a7aa67[m
+Author: DanteX <dante@dev4fun.net>
+Date:   Wed Oct 29 11:53:17 2025 +0100
+
+    unitest port to gtest framework
+
+[33mcommit 536bd4740edbd489c7f9ca01268eee4d6ac4dad5[m
+Author: DanteX <dante@dev4fun.net>
+Date:   Tue Sep 23 21:49:48 2025 +0200
+
+    unittesting conversion stage1
+
+[33mcommit de1bcc6115a46ec07ed31092ae471aadf456399d[m
+Author: DanteX <dante@dev4fun.net>
+Date:   Sun Sep 21 18:58:03 2025 +0200
+
+    code refactoring
+    
+    - first draft of google testing framework
+    - fixed build with new bundle
+
+[33mcommit 41cea7160465fec32505c826d5772e02850fca3f[m
+Author: DanteX <dante@dev4fun.net>
+Date:   Sun Sep 21 18:58:03 2025 +0200
+
+    code refactoring
+    
+    - first draft of google testing framework
+    - fixed build with new bundle
+
+[33mcommit fc20db00bf41e71502ec6c754ef115dfa24b508f[m
+Author: DanteX <dante@dev4fun.net>
+Date:   Sun Sep 21 18:58:03 2025 +0200
+
+    code refactoring
+    
+    - first draft of google testing framework
+    - fixed build with new bundle
+
+[33mcommit b07983fc45db02969ea4f9549297c8da9c34cb24[m
+Author: DanteX <dante@dev4fun.net>
+Date:   Wed Sep 17 23:26:40 2025 +0200
+
+    some build fixes
+
+[33mcommit 262ffc76c75c2f2592565e43d8d72ff71ea2b2c7[m
+Author: DanteX <dante@dev4fun.net>
+Date:   Wed Sep 17 23:26:40 2025 +0200
+
+    some build fixes
+
+[33mcommit 260a1abfb751f8c0927d49fd459307fa7be28867[m
+Author: DanteX <dante@dev4fun.net>
+Date:   Fri Sep 5 20:20:10 2025 +0200
+
+    added new MSS_3DPARTY_PATH
+
+[33mcommit 2bdedd6a15f3feab700116aa412e71410bc9e56d[m
+Author: DanteX <dante@dev4fun.net>
+Date:   Fri Sep 5 20:20:10 2025 +0200
+
+    added new MSS_3DPARTY_PATH
+
+[33mcommit b0110bc2cb46bf6d181c735e6362237c6b00e05c[m
+Author: DanteX <dante@dev4fun.net>
+Date:   Wed Sep 3 17:23:24 2025 +0200
+
+    clean repository
+
+[33mcommit 25db5db7802ed827fd1ddedccbd609dcbb65fb2f[m
+Author: DanteX <dante@dev4fun.net>
+Date:   Wed Sep 3 17:23:24 2025 +0200
+
+    clean repository
+
+[33mcommit 822f15dfcd44583fbca8008cd4af8843f65717fb[m
+Author: DanteX <dante@dev4fun.net>
+Date:   Wed Sep 3 10:04:47 2025 +0200
+
+    rename to MySQL Studio
+
+[33mcommit 37ccce4eb48debcb7b5b442cecacd3aae6e39ecd[m
+Author: DanteX <dante@dev4fun.net>
+Date:   Wed Sep 3 10:04:47 2025 +0200
+
+    rename to MySQL Studio
+
+[33mcommit 7647df479ea705b111617878f3262e454786d2fd[m
+Author: DanteX <dante@dev4fun.net>
+Date:   Fri Aug 29 22:49:41 2025 +0200
+
+    initial commit of MySQLStudio
+
+[33mcommit d466a0aa39d069e31d8999f20b7309a11aa7e625[m
+Author: DanteX <dante@dev4fun.net>
+Date:   Fri Aug 29 22:49:41 2025 +0200
+
+    initial commit of MySQLStudio
+
+[33mcommit 0beca7bbff80a738690e47042a82a24dc6cbb394[m
+Author: DanteX <dante@dev4fun.net>
+Date:   Tue May 6 09:51:05 2025 +0200
+
+    initial commit of database tool
