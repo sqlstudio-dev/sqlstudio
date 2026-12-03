@@ -3,6 +3,9 @@ name: Copilot Setup Steps
 on:
   workflow_dispatch:
   push:
+    # Branches only: GitHub ignores paths for tag pushes, so without this
+    # every v* tag would run the setup steps too.
+    branches: ["**"]
     paths:
       - .github/workflows/copilot-setup-steps.yml
   pull_request:

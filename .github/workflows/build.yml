@@ -5,6 +5,10 @@ on:
     branches: [develop, master, "releases/**"]
   push:
     branches: [develop, master, "releases/**"]
+    # vX.Y.Z-rcN and vX.Y.Z build like their release branch and are then
+    # published by the release job. tools/ci_version.sh fails a tag that does
+    # not match the version in the code.
+    tags: ["v*"]
   workflow_dispatch:
 
 # A new push to the same PR cancels the build that is still running for it.
@@ -35,6 +39,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # The release job lists these tags as well (--distros).
         include:
           - { name: Ubuntu 22.04, image: "ubuntu:22.04", tag: ubuntu22.04 }
           - { name: Ubuntu 24.04, image: "ubuntu:24.04", tag: ubuntu24.04 }
@@ -191,6 +196,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # The release job lists these tags as well (--distros).
         include:
           - { name: Ubuntu 22.04, image: "ubuntu:22.04", tag: ubuntu22.04 }
           - { name: Ubuntu 24.04, image: "ubuntu:24.04", tag: ubuntu24.04 }
@@ -896,4 +902,62 @@ jobs:
           if jq -e 'any(.[]; .result != "success" and .result != "skipped")' <<<"$NEEDS" >/dev/null; then
             echo "::error::At least one job did not succeed (failed, cancelled or never started)."
             exit 1
+          fi
+
+  # Publishes the packages of a v* tag as a GitHub release of this repository:
+  # a pre-release for vX.Y.Z-rcN, a draft for vX.Y.Z, which a maintainer
+  # publishes after checking it. It runs only when CI result passed, so every
+  # build and package test succeeded.
+  release:
+    name: Release
+    if: github.ref_type == 'tag'
+    needs: ci-result
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # Only v* tags may use this environment (deployment protection).
+    environment: release
+    permissions:
+      contents: write     # create the release and upload its files
+    steps:
+      # The release notes list the commits since the previous tag. The token
+      # (contents: write) is not kept in the git config after the checkout;
+      # only the publish step gets it, as GH_TOKEN.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: sql-studio-*
+          path: artifacts
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          # --distros: the tags of the linux matrix; every one must have a .deb.
+          tools/publish_release.sh --tag "$GITHUB_REF_NAME" \
+            --packages artifacts --out "$RUNNER_TEMP/release" --run-url "$RUN_URL" \
+            --distros "ubuntu22.04 ubuntu24.04 ubuntu26.04 ubuntu26.10 debian12 debian13"
+      # A release published with GITHUB_TOKEN starts no workflow, so the
+      # website (website.yml) is rebuilt from here for a published RC. A final
+      # release stays a draft here; website.yml runs when it is published.
+      # A failed call only warns: the release is out, and website.yml can be
+      # started by hand. It also runs when publishing reported an error, which
+      # can come after GitHub made the RC public. A repeated call only starts
+      # another build of the same pages. curl's errors are not shown, as they
+      # can contain the hook URL.
+      - name: Rebuild the website
+        if: ${{ !cancelled() && contains(github.ref_name, '-rc') }}
+        env:
+          SITE_DEPLOY_HOOK: ${{ secrets.SITE_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$SITE_DEPLOY_HOOK" ]; then
+            echo "::warning::SITE_DEPLOY_HOOK is not set; the website is not rebuilt."
+          elif curl -fs --retry 3 --retry-all-errors --max-time 30 -X POST -o /dev/null "$SITE_DEPLOY_HOOK"; then
+            echo "Website rebuild started."
+          else
+            echo "::warning::The website rebuild could not be started (curl exit $?); run the Website workflow by hand."
           fi
