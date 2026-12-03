@@ -27,16 +27,47 @@ jobs:
         shell: pwsh
         run: |
           choco install --yes cmake strawberryperl nasm
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m pip install --disable-pip-version-check --upgrade pip
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m pip install --disable-pip-version-check meson ninja
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
           $chocoBin = Join-Path $env:ChocolateyInstall "bin"
           $pythonScripts = Join-Path $env:pythonLocation "Scripts"
 
+          # The nasm package runs the NASM installer, which puts nasm.exe
+          # neither on this session's PATH nor in the Chocolatey shims.
+          # Look for it in the persistent PATH, then where it installs.
+          $nasm = Get-Command nasm -ErrorAction SilentlyContinue
+          if (-not $nasm) {
+            $env:PATH = "$env:PATH;" +
+              [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" +
+              [Environment]::GetEnvironmentVariable("Path", "User")
+            $nasm = Get-Command nasm -ErrorAction SilentlyContinue
+          }
+          if ($nasm) {
+            $nasmDir = Split-Path $nasm.Source
+          } else {
+            $roots = @(
+              (Join-Path $env:ProgramFiles "NASM"),
+              $env:ProgramFiles, ${env:ProgramFiles(x86)},
+              $env:LOCALAPPDATA, $env:ChocolateyInstall
+            ) | Where-Object { $_ -and (Test-Path -LiteralPath $_) }
+            if (-not $roots) { throw "No directory to search for nasm.exe" }
+            $exe = Get-ChildItem -LiteralPath $roots -Filter nasm.exe -File `
+              -Recurse -Depth 4 -ErrorAction SilentlyContinue |
+              Select-Object -First 1
+            if (-not $exe) { throw "nasm.exe not found after choco install" }
+            $nasmDir = $exe.DirectoryName
+          }
+          Write-Host "NASM: $nasmDir"
+
           Add-Content -Path $env:GITHUB_PATH -Value $chocoBin
           Add-Content -Path $env:GITHUB_PATH -Value $pythonScripts
+          Add-Content -Path $env:GITHUB_PATH -Value $nasmDir
 
-          $env:PATH = "$chocoBin;$pythonScripts;$env:PATH"
+          $env:PATH = "$chocoBin;$pythonScripts;$nasmDir;$env:PATH"
 
           foreach ($tool in "cmake", "perl", "nasm", "meson", "ninja") {
             Get-Command $tool | Out-Null
