@@ -1,0 +1,9 @@
+{
+    "background":  "#191817",
+    "surface":  "#272320",
+    "line":  "#55483C",
+    "text":  "#FFF7EF",
+    "muted":  "#C7B6A8",
+    "accent":  "#F19652",
+    "lightAccent":  "#FFB27B"
+}

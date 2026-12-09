@@ -1,0 +1,295 @@
+{
+  "fps": 30,
+  "language": "en",
+  "format": "landscape",
+  "formats": {
+    "landscape": [
+      1920,
+      1080
+    ],
+    "uhd": [
+      3840,
+      2160
+    ],
+    "square": [
+      1080,
+      1080
+    ],
+    "vertical": [
+      1080,
+      1920
+    ]
+  },
+  "audio": {
+    "narration": 1,
+    "music": 0.38,
+    "ducked": 0.12,
+    "effects": 0.18
+  },
+  "cuts": {
+    "ProductLaunch": [
+      {
+        "scene": "intro",
+        "seconds": 5
+      },
+      {
+        "scene": "problem",
+        "seconds": 5
+      },
+      {
+        "scene": "modeling",
+        "seconds": 12
+      },
+      {
+        "scene": "migrations",
+        "seconds": 12
+      },
+      {
+        "scene": "editor",
+        "seconds": 10
+      },
+      {
+        "scene": "visualization",
+        "seconds": 12
+      },
+      {
+        "scene": "ai",
+        "seconds": 12
+      },
+      {
+        "scene": "outro",
+        "seconds": 7
+      }
+    ],
+    "ProductLaunch60": [
+      {
+        "scene": "intro",
+        "seconds": 5
+      },
+      {
+        "scene": "problem",
+        "seconds": 5
+      },
+      {
+        "scene": "modeling",
+        "seconds": 10
+      },
+      {
+        "scene": "migrations",
+        "seconds": 9
+      },
+      {
+        "scene": "editor",
+        "seconds": 8
+      },
+      {
+        "scene": "visualization",
+        "seconds": 10
+      },
+      {
+        "scene": "ai",
+        "seconds": 7
+      },
+      {
+        "scene": "outro",
+        "seconds": 6
+      }
+    ],
+    "ProductOverview": [
+      {
+        "scene": "intro",
+        "seconds": 5
+      },
+      {
+        "scene": "problem",
+        "seconds": 6
+      },
+      {
+        "scene": "modeling-overview",
+        "seconds": 10
+      },
+      {
+        "scene": "modeling-relationships",
+        "seconds": 12
+      },
+      {
+        "scene": "modeling-edit",
+        "seconds": 12
+      },
+      {
+        "scene": "modeling-fulfillment",
+        "seconds": 9
+      },
+      {
+        "scene": "modeling-ddl",
+        "seconds": 8
+      },
+      {
+        "scene": "migrations-source",
+        "seconds": 11
+      },
+      {
+        "scene": "migrations-mapping",
+        "seconds": 13
+      },
+      {
+        "scene": "migrations-review",
+        "seconds": 14
+      },
+      {
+        "scene": "migrations-transfer",
+        "seconds": 12
+      },
+      {
+        "scene": "editor",
+        "seconds": 13
+      },
+      {
+        "scene": "visualization",
+        "seconds": 14
+      },
+      {
+        "scene": "ai",
+        "seconds": 10
+      },
+      {
+        "scene": "outro",
+        "seconds": 7
+      }
+    ],
+    "AIShowcase": [
+      {
+        "scene": "intro",
+        "seconds": 5
+      },
+      {
+        "scene": "solution",
+        "seconds": 7
+      },
+      {
+        "scene": "ai",
+        "seconds": 18
+      },
+      {
+        "scene": "outro",
+        "seconds": 6
+      }
+    ],
+    "FeatureDemo": [
+      {
+        "scene": "intro",
+        "seconds": 5
+      },
+      {
+        "scene": "workflow",
+        "seconds": 11
+      },
+      {
+        "scene": "editor",
+        "seconds": 20
+      },
+      {
+        "scene": "visualization",
+        "seconds": 18
+      },
+      {
+        "scene": "outro",
+        "seconds": 6
+      }
+    ],
+    "DatabaseWorkflow": [
+      {
+        "scene": "workflow",
+        "seconds": 14
+      },
+      {
+        "scene": "editor",
+        "seconds": 15
+      },
+      {
+        "scene": "visualization",
+        "seconds": 17
+      },
+      {
+        "scene": "solution",
+        "seconds": 8
+      },
+      {
+        "scene": "outro",
+        "seconds": 6
+      }
+    ],
+    "ModelingShowcase": [
+      {
+        "scene": "modeling-overview",
+        "seconds": 10
+      },
+      {
+        "scene": "modeling-relationships",
+        "seconds": 12
+      },
+      {
+        "scene": "modeling-edit",
+        "seconds": 12
+      },
+      {
+        "scene": "modeling-fulfillment",
+        "seconds": 9
+      },
+      {
+        "scene": "modeling-ddl",
+        "seconds": 8
+      }
+    ],
+    "MigrationShowcase": [
+      {
+        "scene": "migrations-source",
+        "seconds": 11
+      },
+      {
+        "scene": "migrations-mapping",
+        "seconds": 13
+      },
+      {
+        "scene": "migrations-review",
+        "seconds": 14
+      },
+      {
+        "scene": "migrations-transfer",
+        "seconds": 12
+      }
+    ],
+    "SocialMediaShort": [
+      {
+        "scene": "intro",
+        "seconds": 4
+      },
+      {
+        "scene": "modeling",
+        "seconds": 6
+      },
+      {
+        "scene": "editor",
+        "seconds": 6
+      },
+      {
+        "scene": "outro",
+        "seconds": 5
+      }
+    ],
+    "WebsiteHero": [
+      {
+        "scene": "intro",
+        "seconds": 4
+      },
+      {
+        "scene": "solution",
+        "seconds": 6
+      },
+      {
+        "scene": "outro",
+        "seconds": 5
+      }
+    ]
+  }
+}
