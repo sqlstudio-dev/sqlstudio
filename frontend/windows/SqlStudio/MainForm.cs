@@ -163,6 +163,7 @@ namespace MySQL.GUI.SqlStudio
 
     delegate void DelegateFunc();
 
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public string StatusBarText
     {
       get { return statusText.Text; }

@@ -221,7 +221,9 @@
       <AdditionalOptions>/bigobj %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
     <ClCompile Include="tests\library\cdbc\dbc_metadata_specs.cpp" />
-    <ClCompile Include="tests\library\cdbc\dbc_result_set_specs.cpp" />
+    <ClCompile Include="tests\library\cdbc\dbc_result_set_specs.cpp">
+      <AdditionalOptions>/bigobj %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
     <ClCompile Include="tests\library\cdbc\dbc_statement_specs.cpp" />
     <ClCompile Include="tests\library\forms\code_editor_specs.cpp" />
     <ClCompile Include="tests\library\forms\stub\src\stub_app.cpp" />

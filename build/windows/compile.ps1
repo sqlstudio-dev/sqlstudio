@@ -101,7 +101,7 @@ Options:
   -Jobs            Parallel MSBuild workers          Default: CPU count
   -BundleDir       Path to MSS_3DPARTY_PATH bundle
   -SolutionPath    Path to SqlStudio.sln
-  -TestProjectPath Path to testing\test-suite\test-suite.vcxproj
+  -TestProjectPath Path to testing\test-suite\studio.testing.vcxproj
   -CoverageOutput  Coverage XML output path
   -TestArgs        Extra arguments forwarded to test-suite.exe
   -Clean           Clean before building
@@ -174,11 +174,29 @@ function Resolve-PlatformToolset {
         return $PlatformToolset
     }
 
-    if ($script:VsPath -match "\\Microsoft Visual Studio\\18\\") {
-        return "v145"
+    # Keep the known-working C++/CLI compiler even when using VS 2026.
+    # v145 currently emits invalid IL in boost::function constructors.
+    return "v143"
+}
+
+function Assert-V143AtlSupport {
+    if ($script:ResolvedPlatformToolset -ne "v143") {
+        return
     }
 
-    return "v143"
+    $selectedToolsVersion = $VCToolsVersion
+    if (-not $selectedToolsVersion) {
+        $versionFile = Join-Path $script:VsPath "VC\Auxiliary\Build\Microsoft.VCToolsVersion.v143.default.txt"
+        if (-not (Test-Path -LiteralPath $versionFile -PathType Leaf)) {
+            throw "MSVC v143 is not installed under $($script:VsPath). Install the MSVC v143 x64/x86 build tools and matching C++ ATL component with Visual Studio Installer."
+        }
+        $selectedToolsVersion = (Get-Content -LiteralPath $versionFile -TotalCount 1).Trim()
+    }
+
+    $atlLibrary = Join-Path $script:VsPath "VC\Tools\MSVC\$selectedToolsVersion\atlmfc\lib\x64\atls.lib"
+    if (-not (Test-Path -LiteralPath $atlLibrary -PathType Leaf)) {
+        throw "The selected MSVC v143 toolset ($selectedToolsVersion) is missing x64 ATL: $atlLibrary. Install C++ ATL for this v143 toolset with Visual Studio Installer, then retry. The CI installs component Microsoft.VisualStudio.Component.VC.14.44.17.14.ATL."
+    }
 }
 
 function Enter-VsBuildEnvironment {
@@ -198,19 +216,37 @@ function Enter-VsBuildEnvironment {
     }
 
     Write-Info "Loading Visual Studio build environment from $($script:VsPath)"
+    $environmentToolsVersion = $VCToolsVersion
+    if (-not $environmentToolsVersion -and $script:ResolvedPlatformToolset -eq "v143") {
+        $versionFile = Join-Path $script:VsPath "VC\Auxiliary\Build\Microsoft.VCToolsVersion.v143.default.txt"
+        if (Test-Path -LiteralPath $versionFile) {
+            $environmentToolsVersion = (Get-Content -LiteralPath $versionFile -TotalCount 1).Trim()
+        }
+    }
+    $versionArgument = ""
+    if ($environmentToolsVersion) {
+        if ($environmentToolsVersion -notmatch '^\d+(\.\d+){1,3}$') {
+            throw "Invalid MSVC tools version: $environmentToolsVersion"
+        }
+        $versionArgument = " -vcvars_ver=$environmentToolsVersion"
+    }
     Push-Location (Split-Path -Parent $vcVars)
     try {
-        cmd /c "`"$vcVars`" x64 >nul && set" | ForEach-Object {
+        cmd /c "`"$vcVars`" x64$versionArgument >nul && set" | ForEach-Object {
             if ($_ -match "=") {
                 $parts = $_ -split "=", 2
                 [Environment]::SetEnvironmentVariable($parts[0], $parts[1], "Process")
             }
+        }
+        if ($LASTEXITCODE -ne 0) {
+            throw "Loading the selected Visual Studio compiler environment failed."
         }
     }
     finally {
         Pop-Location
     }
 
+    Assert-V143AtlSupport
     $script:VsEnvLoaded = $true
     $script:MSBuildPath = $msbuildCandidate
     Write-Ok "Visual Studio environment ready."
@@ -254,7 +290,7 @@ function Initialize-BuildEnvironment {
 
     Enter-VsBuildEnvironment
 
-    foreach ($tool in @("cmd.exe")) {
+    foreach ($tool in @("cmd.exe", "dotnet.exe")) {
         if (-not (Test-CommandAvailable $tool)) {
             throw "Required build tool was not found after loading the VS environment: $tool"
         }
@@ -294,6 +330,8 @@ function Invoke-LoggedCommand {
 function New-MSBuildPropertyArguments {
     $arguments = @(
         "/m:$Jobs",
+        "/nr:false",
+        "/p:SolutionDir=$($script:ProjectRoot)\",
         "/p:Configuration=$Configuration",
         "/p:Platform=$Platform",
         "/p:MSS_3DPARTY_PATH=$script:BundleDir",
@@ -321,6 +359,7 @@ function Invoke-MSBuildSolutionTarget {
 
     $solutionBuildArgs = @(
         $SolutionPath,
+        "/restore",
         "/t:$TargetName"
     ) + $commonArgs
     Invoke-LoggedCommand -Label "solution target $TargetName" -FilePath $script:MSBuildPath -Arguments $solutionBuildArgs -WorkingDirectory $script:ProjectRoot
@@ -358,28 +397,72 @@ function Get-OutputDirectory {
 }
 
 function Get-TestExecutablePath {
-    return Join-Path (Get-OutputDirectory) "test-suite.exe"
+    $testDirectory = Split-Path -Parent ([System.IO.Path]::GetFullPath($TestProjectPath))
+    $testName = [System.IO.Path]::GetFileNameWithoutExtension($TestProjectPath)
+    return Join-Path $testDirectory ("bin\{0}\{1}\{2}.exe" -f $Platform, $Configuration, $testName)
 }
 
 function Prepare-RuntimeOutput {
-    $prepareScript = Join-Path $script:ProjectRoot "PrepareOutputDir.cmd"
+    $prepareScript = Join-Path $script:ProjectRoot "PrepareOutputDir.ps1"
     if (-not (Test-Path -LiteralPath $prepareScript -PathType Leaf)) {
-        throw "PrepareOutputDir.cmd was not found: $prepareScript"
+        throw "PrepareOutputDir.ps1 was not found: $prepareScript"
     }
 
-    Invoke-LoggedCommand -Label "prepare runtime output" -FilePath "cmd.exe" -Arguments @(
-        "/c",
-        "`"$prepareScript`"",
-        "`"$($script:ProjectRoot)\`"",
+    Invoke-LoggedCommand -Label "prepare runtime output" -FilePath "powershell.exe" -Arguments @(
+        "-NoLogo",
+        "-NoProfile",
+        "-ExecutionPolicy", "Bypass",
+        "-File", $prepareScript,
+        $script:ProjectRoot,
         $Configuration,
         $Platform
     ) -WorkingDirectory $script:ProjectRoot
+
+    # Match the optional mforms.wr reference override after the bundle's DLLs
+    # have been staged, including local builds that use an older bundle.
+    if ($env:HtmlRendererAssemblyPath) {
+        $rendererPath = [System.IO.Path]::GetFullPath($env:HtmlRendererAssemblyPath)
+        if (-not (Test-Path -LiteralPath $rendererPath -PathType Leaf)) {
+            throw "HtmlRendererAssemblyPath was not found: $rendererPath"
+        }
+        $rendererOutput = Join-Path (Get-OutputDirectory) "HtmlRenderer.dll"
+        if (-not [string]::Equals($rendererPath, $rendererOutput, [StringComparison]::OrdinalIgnoreCase)) {
+            Copy-Item -LiteralPath $rendererPath -Destination $rendererOutput -Force
+        }
+    }
 }
 
 function Build-Studio {
     # The whole solution: the SqlStudio target alone leaves out the GRT
     # modules, plugins, Python bindings and helper tools it loads at run time.
     Invoke-MSBuildSolutionTarget -TargetName "Build"
+    Publish-Studio
+}
+
+function Publish-Studio {
+    # Publish the already-built managed application with Visual Studio MSBuild:
+    # dotnet MSBuild cannot build the C++/CLI projects in this solution. Keep
+    # native modules and staged Python/data files in the shared output folder.
+    $publishDir = Join-Path $script:ProjectRoot ("artifacts\publish\{0}\{1}" -f $Platform, $Configuration)
+    $project = Join-Path $script:ProjectRoot "frontend\windows\SqlStudio\SqlStudio.csproj"
+    Invoke-LoggedCommand -Label "publish .NET 10 application" -FilePath $script:MSBuildPath -Arguments (@(
+        $project,
+        "/t:Publish",
+        "/p:NoBuild=true",
+        "/p:BuildProjectReferences=false",
+        "/p:SelfContained=false",
+        "/p:PublishSingleFile=false",
+        "/p:PublishTrimmed=false",
+        "/p:PublishDir=$publishDir\"
+    ) + (New-MSBuildPropertyArguments)) -WorkingDirectory $script:ProjectRoot
+
+    foreach ($name in @("SqlStudio.exe", "SqlStudio.dll", "SqlStudio.runtimeconfig.json", "SqlStudio.deps.json")) {
+        if (-not (Test-Path -LiteralPath (Join-Path $publishDir $name) -PathType Leaf)) {
+            throw "The .NET application publish output is incomplete: $name is missing from $publishDir"
+        }
+    }
+    Copy-Item -Path (Join-Path $publishDir '*') -Destination (Get-OutputDirectory) -Recurse -Force
+    Prepare-RuntimeOutput
 }
 
 function Build-UnitTests {

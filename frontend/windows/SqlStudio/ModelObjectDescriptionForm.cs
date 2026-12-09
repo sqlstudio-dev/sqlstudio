@@ -87,6 +87,7 @@ namespace MySQL.GUI.SqlStudio
     /// <summary>
     /// Use to set the object description text
     /// </summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public String ObjectDescription
     {
       get { return descriptionTextBox.Text; }
@@ -96,6 +97,7 @@ namespace MySQL.GUI.SqlStudio
     /// <summary>
     /// Enables or disables the object description text box
     /// </summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public bool ObjectDescriptionEnabled
     {
       get { return !descriptionTextBox.ReadOnly; }
@@ -127,12 +129,14 @@ namespace MySQL.GUI.SqlStudio
       }
     }
 
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public bool MultipleItemsSelected
     {
       get { return multipleObjectsSelected; }
       set { multipleObjectsSelected = value; }
     }
 
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public bool NoItemsSelected
     {
       get { return noItemsSelected; }

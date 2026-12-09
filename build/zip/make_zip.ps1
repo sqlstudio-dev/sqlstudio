@@ -7,6 +7,7 @@ Copies the build output without build by-products, adds the Visual C++
 runtime DLLs next to SqlStudio.exe (app-local deployment, so the .zip runs
 on a machine without the VC++ Redistributable), byte-compiles the Python
 sources as a syntax check, and writes the .zip with a .sha256 file next to it.
+The framework-dependent application requires the x64 .NET Desktop Runtime 10.
 
 .EXAMPLE
 .\build\zip\make_zip.ps1 -BinDir bin\x64\Release -OutDir dist
@@ -29,6 +30,11 @@ $BinDir = (Resolve-Path -LiteralPath $BinDir).Path
 if (-not (Test-Path -LiteralPath (Join-Path $BinDir 'SqlStudio.exe') -PathType Leaf)) {
     throw "$BinDir does not contain a build (SqlStudio.exe is missing)."
 }
+foreach ($name in @('SqlStudio.dll', 'SqlStudio.runtimeconfig.json', 'SqlStudio.deps.json')) {
+    if (-not (Test-Path -LiteralPath (Join-Path $BinDir $name) -PathType Leaf)) {
+        throw "$BinDir is missing $name. Build and publish the .NET 10 application with build/windows/compile.ps1 first."
+    }
+}
 
 if (-not $Version) {
     $header = Get-Content -LiteralPath (Join-Path $root 'backend\wbprivate\studio\wb_version.h')
@@ -44,6 +50,19 @@ if (-not $Version) {
 $name = "sql-studio-$Version-winx64"
 $dirName = "SqlStudio $Version (winx64)"
 $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("make-zip-" + [guid]::NewGuid().ToString('N'))
+$tmp = [System.IO.Path]::GetFullPath($tmp)
+$tempRoot = [System.IO.Path]::GetFullPath([System.IO.Path]::GetTempPath()).TrimEnd('\')
+if ([System.IO.Path]::GetDirectoryName($tmp) -ne $tempRoot) {
+    throw "ZIP staging must remain inside the temporary directory."
+}
+function Remove-StagedDirectory([string]$Path) {
+    $target = [System.IO.Path]::GetFullPath($Path)
+    if (-not $target.Equals($tmp, [System.StringComparison]::OrdinalIgnoreCase) -and
+        -not $target.StartsWith($tmp + '\', [System.StringComparison]::OrdinalIgnoreCase)) {
+        throw "Refusing to remove a directory outside ZIP staging: $target"
+    }
+    Remove-Item -LiteralPath $target -Recurse -Force -ErrorAction SilentlyContinue
+}
 $stage = Join-Path $tmp $dirName
 [void][System.IO.Directory]::CreateDirectory($stage)
 try {
@@ -72,7 +91,9 @@ try {
     & (Join-Path $stage 'python.exe') -m compileall -q -j 0 $stage
     $compileExit = $LASTEXITCODE
     Remove-Item Env:PYTHONHOME
-    @(Get-ChildItem -LiteralPath $stage -Recurse -Directory -Filter '__pycache__') | Remove-Item -Recurse -Force
+    foreach ($cache in @(Get-ChildItem -LiteralPath $stage -Recurse -Directory -Filter '__pycache__')) {
+        Remove-StagedDirectory $cache.FullName
+    }
     if ($compileExit) { throw "Python byte-compilation failed with exit code $compileExit" }
 
     [void][System.IO.Directory]::CreateDirectory($OutDir)
@@ -85,5 +106,5 @@ try {
     Set-Content -LiteralPath "$zip.sha256" -Value "$hash  $name.zip" -Encoding ascii -NoNewline
     Write-Host ('{0} ({1:N1} MB), SHA256 {2}' -f $zip, ((Get-Item -LiteralPath $zip).Length / 1MB), $hash)
 } finally {
-    Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-StagedDirectory $tmp
 }

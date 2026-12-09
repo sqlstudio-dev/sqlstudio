@@ -1,0 +1,17 @@
+<Project Sdk="WixToolset.Sdk/7.0.0">
+  <PropertyGroup>
+    <OutputType>Package</OutputType>
+    <OutputName>native-action-probe</OutputName>
+    <InstallerPlatform Condition="'$(InstallerPlatform)' == ''">x64</InstallerPlatform>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <DefineConstants>NativeActionPath=$(NativeActionPath)</DefineConstants>
+    <OutputPath>$(MSBuildThisFileDirectory)..\..\artifacts\net10-installer-probe\$(InstallerPlatform)\</OutputPath>
+    <IntermediateOutputPath>obj\probe\$(InstallerPlatform)\</IntermediateOutputPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="NativeActionProbe.wxs" />
+  </ItemGroup>
+  <Target Name="ValidateNativeAction" BeforeTargets="BeforeBuild">
+    <Error Condition="'$(NativeActionPath)' == '' or !Exists('$(NativeActionPath)')" Text="Set NativeActionPath to the published NativeAOT MySQLCA.dll." />
+  </Target>
+</Project>

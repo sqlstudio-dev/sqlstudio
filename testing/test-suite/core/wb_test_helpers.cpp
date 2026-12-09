@@ -152,14 +152,13 @@ SqlStudioTester::SqlStudioTester(bool initPython, const base::Size &apage_size,
 
 #ifdef _MSC_VER
 
-  std::string release = APP_RELEASE_TYPE;
-  std::string configuration;
-  if (release.empty())
-    configuration = "Debug";
-  else if (release == "SE")
-    configuration = "Release";
-  else
-    configuration = "Release_OSS";
+  // APP_RELEASE_TYPE describes the product release label, not the compiler
+  // configuration. Loading Debug modules into Release tests mixes C++ ABIs.
+#ifdef _DEBUG
+  const std::string configuration = "Debug";
+#else
+  const std::string configuration = "Release";
+#endif
 
   wboptions->basedir = std::filesystem::absolute("../../bin/x64/" + configuration).lexically_normal().u8string();
 

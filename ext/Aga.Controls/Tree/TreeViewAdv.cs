@@ -9,7 +9,6 @@ using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 using System.Drawing;
 using System.Drawing.Drawing2D;
-using System.Security.Permissions;
 using System.Windows.Forms;
 using System.Windows.Forms.VisualStyles;
 using System.Collections;
@@ -235,9 +234,12 @@ namespace Aga.Controls.Tree
 			int firstRowY = _rowLayout.GetRowBounds(FirstVisibleRow).Y;
 			DrawContext context = new DrawContext();
 			context.Graphics = gr;
-			for (int i = 0; i < _expandingNodes.Count; i++)
+			TreeNodeAdv[] expandingNodes;
+			lock (_expandingNodes)
+				expandingNodes = _expandingNodes.ToArray();
+			for (int i = 0; i < expandingNodes.Length; i++)
 			{
-				foreach (NodeControlInfo info in GetNodeControls(_expandingNodes[i]))
+				foreach (NodeControlInfo info in GetNodeControls(expandingNodes[i]))
 					if (info.Control is ExpandingIcon)
 					{
 						Rectangle rect = info.Bounds;
@@ -459,7 +461,6 @@ namespace Aga.Controls.Tree
 
 		protected override CreateParams CreateParams
 		{
-			[SecurityPermission(SecurityAction.LinkDemand, Flags = SecurityPermissionFlag.UnmanagedCode)]
 			get
 			{
 				CreateParams res = base.CreateParams;
@@ -645,18 +646,29 @@ namespace Aga.Controls.Tree
 
 		internal void ReadChilds(TreeNodeAdv parentNode, bool performFullUpdate)
 		{
+			_threadPool.ThrowIfCancellationRequested();
 			if (!parentNode.IsLeaf)
 			{
-				parentNode.IsExpandedOnce = true;
+				ITreeModel model = Model;
+				IEnumerable items = model == null ? null : model.GetChildren(GetPath(parentNode));
+				_threadPool.ThrowIfCancellationRequested();
+				if (model != Model || !IsMyNode(parentNode))
+					return;
+
+				// A cancelled load must be retried rather than leaving a partially loaded
+				// node marked complete. Model iteration may block and cannot be aborted.
+				parentNode.IsExpandedOnce = false;
 				List<TreeNodeAdv> oldNodes = new List<TreeNodeAdv>(parentNode.Nodes);
 				parentNode.Nodes.Clear();
 
-				if (Model != null)
+				if (model != null)
 				{
-					IEnumerable items = Model.GetChildren(GetPath(parentNode));
 					if (items != null)
 						foreach (object obj in items)
 						{
+							_threadPool.ThrowIfCancellationRequested();
+							if (model != Model || !IsMyNode(parentNode))
+								return;
 							bool found = false;
 							if (obj != null)
 							{
@@ -675,9 +687,13 @@ namespace Aga.Controls.Tree
 							if (!found)
 								AddNewNode(parentNode, obj, -1);
 						}
+          _threadPool.ThrowIfCancellationRequested();
+          parentNode.IsExpandedOnce = true;
           if (performFullUpdate)
             FullUpdate();
         }
+				else
+					parentNode.IsExpandedOnce = true;
 
 			}
 		}
@@ -690,12 +706,20 @@ namespace Aga.Controls.Tree
 
 		private void AddNode(TreeNodeAdv parent, int index, TreeNodeAdv node)
 		{
+			_threadPool.ThrowIfCancellationRequested();
+			ITreeModel model = Model;
+			if (model == null || !IsMyNode(parent))
+				return;
 			if (index >= 0 && index < parent.Nodes.Count)
 				parent.Nodes.Insert(index, node);
 			else
 				parent.Nodes.Add(node);
 
-			node.IsLeaf = Model.IsLeaf(GetPath(node));
+			bool isLeaf = model.IsLeaf(GetPath(node));
+			_threadPool.ThrowIfCancellationRequested();
+			if (model != Model || !IsMyNode(parent))
+				return;
+			node.IsLeaf = isLeaf;
 			if (node.IsLeaf)
 				node.Nodes.Clear();
 			if (!LoadOnDemand || node.IsExpandedOnce)
@@ -712,9 +736,12 @@ namespace Aga.Controls.Tree
 		public void AbortBackgroundExpandingThreads()
 		{
 			_threadPool.CancelAll(true);
-			for (int i = 0; i < _expandingNodes.Count; i++)
-				_expandingNodes[i].IsExpandingNow = false;
-			_expandingNodes.Clear();
+			lock (_expandingNodes)
+			{
+				for (int i = 0; i < _expandingNodes.Count; i++)
+					_expandingNodes[i].IsExpandingNow = false;
+				_expandingNodes.Clear();
+			}
 			Invalidate();
 		}
 
@@ -736,6 +763,7 @@ namespace Aga.Controls.Tree
 
 		private void SetIsExpanded(ExpandArgs eargs)
 		{
+			_threadPool.ThrowIfCancellationRequested();
 			bool update = !eargs.IgnoreChildren && !AsyncExpanding;
 			if (update)
 				BeginUpdate();
@@ -756,6 +784,7 @@ namespace Aga.Controls.Tree
 
 		internal void SetIsExpanded(TreeNodeAdv node, bool value)
 		{
+			_threadPool.ThrowIfCancellationRequested();
 			if (Root == node && !value)
 				return; //Can't collapse root node
 
@@ -772,9 +801,22 @@ namespace Aga.Controls.Tree
 					node.AssignIsExpanded(true);
 					Invalidate();
 				}
-				ReadChilds(node, AsyncExpanding);
-				RemoveExpandingNode(node);
+				try
+				{
+					ReadChilds(node, AsyncExpanding);
+				}
+				catch (OperationCanceledException)
+				{
+					node.IsExpandedOnce = false;
+					node.AssignIsExpanded(false);
+					throw;
+				}
+				finally
+				{
+					RemoveExpandingNode(node);
+				}
 			}
+			_threadPool.ThrowIfCancellationRequested();
 			node.AssignIsExpanded(value);
 			SmartFullUpdate();
 
@@ -786,21 +828,30 @@ namespace Aga.Controls.Tree
 
 		private void RemoveExpandingNode(TreeNodeAdv node)
 		{
-			node.IsExpandingNow = false;
-			_expandingNodes.Remove(node);
+			lock (_expandingNodes)
+			{
+				node.IsExpandingNow = false;
+				_expandingNodes.Remove(node);
+			}
 		}
 
 		private void AddExpandingNode(TreeNodeAdv node)
 		{
-			node.IsExpandingNow = true;
-			_expandingNodes.Add(node);
+			lock (_expandingNodes)
+			{
+				_threadPool.ThrowIfCancellationRequested();
+				node.IsExpandingNow = true;
+				_expandingNodes.Add(node);
+			}
 			ExpandingIcon.Start();
 		}
 
 		internal void SetIsExpandedRecursive(TreeNodeAdv root, bool value)
 		{
+			_threadPool.ThrowIfCancellationRequested();
 			for (int i = 0; i < root.Nodes.Count; i++)
 			{
+				_threadPool.ThrowIfCancellationRequested();
 				TreeNodeAdv node = root.Nodes[i];
 				node.IsExpanded = value;
 				SetIsExpandedRecursive(node, value);

@@ -102,6 +102,7 @@ namespace MySQL.Grt.Db
       get { return gridView; }
     }
 
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public RecordsetWrapper Model
     {
       set

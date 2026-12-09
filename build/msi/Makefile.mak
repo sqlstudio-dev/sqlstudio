@@ -8,7 +8,7 @@ WIX_EULA_ARG=-p:AcceptEula=$(WIX_ACCEPT_EULA)
 
 all: sql_studio.msi
 
-sql_studio.msi: SqlStudio.wixproj source\sql_studio.xml source\sql_studio_fragment.xml source\mysql_common_ui.xml MySQLCA\MySQLCA.csproj MySQLCA\CustomAction.cs MySQLCA\CustomAction.config
+sql_studio.msi: SqlStudio.wixproj source\sql_studio.xml source\sql_studio_fragment.xml source\mysql_common_ui.xml MySQLCA\MySQLCA.csproj MySQLCA\CustomAction.cs MySQLCA\MsiSession.cs
 	dotnet build SqlStudio.wixproj -c Release -p:Edition=$(SETUP_TYPE) -p:ProductVersion=$(VERSION_DETAIL) -p:InstallerPlatform=$(ARCHITECTURE) -p:Platform=$(ARCHITECTURE) "-p:PayloadDirectory=$(BIN_DIR)" $(WIX_EULA_ARG)
 	copy /y "bin\$(ARCHITECTURE)\$(SETUP_TYPE)\sql_studio.msi" sql_studio.msi > nul
 

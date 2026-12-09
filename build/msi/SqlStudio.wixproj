@@ -14,6 +14,8 @@
     <DefineConstants>$(DefineConstants);SETUP_TYPE=$(Edition);LICENSE_TYPE=$(Edition);VERSION_MAIN=$(VersionMain);VERSION_DETAIL=$(ProductVersion);InstallerSourceDir=$(MSBuildThisFileDirectory);PayloadDirectory=$(PayloadFullPath)</DefineConstants>
     <OutputPath>$(MSBuildThisFileDirectory)bin\$(InstallerPlatform)\$(Edition)\</OutputPath>
     <IntermediateOutputPath>obj\$(InstallerPlatform)\$(Edition)\</IntermediateOutputPath>
+    <MySQLCANativeDirectory>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', 'obj', '$(InstallerPlatform)', '$(Edition)', '$(Configuration)', 'MySQLCA-native'))</MySQLCANativeDirectory>
+    <DefineConstants>$(DefineConstants);MySQLCANativePath=$(MySQLCANativeDirectory)MySQLCA.dll</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="source\sql_studio.xml" />
@@ -21,11 +23,21 @@
     <BindPath Include="$(PayloadFullPath)" Condition="'$(PayloadFullPath)' != ''" />
     <PackageReference Include="WixToolset.Netfx.wixext" Version="7.0.0" />
     <PackageReference Include="WixToolset.Util.wixext" Version="7.0.0" />
-    <ProjectReference Include="MySQLCA\MySQLCA.csproj" />
+    <ProjectReference Include="MySQLCA\MySQLCA.csproj" GlobalPropertiesToRemove="OutputPath;IntermediateOutputPath;OutDir;BaseOutputPath;BaseIntermediateOutputPath" />
   </ItemGroup>
   <Target Name="ValidateInstallerInputs" BeforeTargets="BeforeBuild">
     <Error Condition="'$(Edition)' != 'community' and '$(Edition)' != 'commercial' and '$(Edition)' != 'debug'" Text="Edition must be community, commercial, or debug." />
     <Error Condition="'$(InstallerPlatform)' != 'x86' and '$(InstallerPlatform)' != 'x64'" Text="InstallerPlatform must be x86 or x64." />
     <Error Condition="'$(PayloadDirectory)' == '' or !Exists('$(PayloadDirectory)\SqlStudio.exe')" Text="Set PayloadDirectory to a staged SqlStudio distribution containing SqlStudio.exe." />
+  </Target>
+  <!-- Build alone produces a managed DLL. MSI must embed the native publication. -->
+  <Target Name="PublishMySQLCustomActions" BeforeTargets="CoreCompile" Condition="'$(DesignTimeBuild)' != 'true'">
+    <MSBuild Projects="MySQLCA\MySQLCA.csproj" Targets="Publish"
+             Properties="Configuration=$(Configuration);Platform=$(InstallerPlatform);RuntimeIdentifier=win-$(InstallerPlatform);PublishDir=$(MySQLCANativeDirectory)"
+             RemoveProperties="OutputPath;IntermediateOutputPath;OutDir;BaseOutputPath;BaseIntermediateOutputPath" />
+    <Error Condition="!Exists('$(MySQLCANativeDirectory)MySQLCA.dll')" Text="The NativeAOT MySQLCA publication was not created." />
+    <ItemGroup>
+      <FileWrites Include="$(MySQLCANativeDirectory)**\*" />
+    </ItemGroup>
   </Target>
 </Project>

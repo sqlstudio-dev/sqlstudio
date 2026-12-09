@@ -45,27 +45,27 @@
     <Binary Id="NewBinary8" SourceFile="$(var.InstallerSourceDir)resources/binary/binary8" />
     <Binary Id="NewBinary12" SourceFile="$(var.InstallerSourceDir)resources/binary/binary12" />
 
-    <PropertyRef Id="WIX_IS_NETFRAMEWORK_48_OR_LATER_INSTALLED" />
+    <netfx:DotNetCompatibilityCheck xmlns:netfx="http://wixtoolset.org/schemas/v4/wxs/netfx" Property="SQLSTUDIO_DESKTOP_RUNTIME" RuntimeType="desktop" Platform="$(sys.BUILDARCHSHORT)" Version="10.0.0" RollForward="latestPatch" />
     <Property Id="OLDINSTALLDIR">
       <RegistrySearch Id="OldMySQLWBLocation" Type="raw" Root="HKLM" Key="Software\MySQL AB\$(var.OLD_PRODUCT_NAME)" Name="Location" />
     </Property>
 
-    <Launch Condition="VersionNT &gt;= 601" Message="The operating system is not adequate for running [ProductName]. You need Windows 7 or newer and .NET Framework 4.8 installed." />
+    <Launch Condition="Installed OR VersionNT64" Message="SqlStudio requires a 64-bit Windows version supported by .NET 10." />
     <Launch Condition="Intel &gt;= 5" Message="The processor is not adequate for running [ProductName]." />
     <Launch Condition="PhysicalMemory &gt;= 64" Message="The amount of RAM is not adequate for running [ProductName]." />
     <Launch Condition="Privileged" Message="You need Administrator privileges to be able to install [ProductName]." />
-    <Launch Condition="Installed OR WIX_IS_NETFRAMEWORK_48_OR_LATER_INSTALLED" Message="SqlStudio requires the .NET Framework 4.8 to be installed. Click the Download-Button on the next page to open a web page containing further instructions." />
+    <Launch Condition="Installed OR SQLSTUDIO_DESKTOP_RUNTIME = &quot;0&quot;" Message="SqlStudio requires the x64 .NET Desktop Runtime 10. Install it from https://dotnet.microsoft.com/download/dotnet/10.0 and run setup again." />
 
     <CustomAction Id="NewerVersionInstalled" Error="A newer version of this product is already installed." />
 
-    <Property Id="WixShellExecTarget" Value="http://dev.mysql.com/resources/studio_prerequisites.html" />
+    <Property Id="WixShellExecTarget" Value="https://dotnet.microsoft.com/download/dotnet/10.0" />
 
     <CustomAction Id="LaunchDL" DllEntry="WixShellExec" Impersonate="yes" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" />
 
     <CustomAction Id="SetAdditionalCleanupDir1" Property="LEFTOVERDIR1" Value="[INSTALLDIR]python\encodings" />
     <CustomAction Id="SetAdditionalCleanupDir2" Property="LEFTOVERDIR2" Value="[INSTALLDIR]python\logging" />
     <CustomAction Id="SetAdditionalCleanupDir3" Property="LEFTOVERDIR3" Value="[INSTALLDIR]studio\graphics" />
-    <Binary Id="MySQLCA" SourceFile="$(var.MySQLCA.TargetDir)MySQLCA.CA.dll" />
+    <Binary Id="MySQLCA" SourceFile="$(var.MySQLCANativePath)" />
 
     <CustomAction Id="PrecompilePythonFiles" DllEntry="PrecompilePythonFiles" Execute="deferred" Impersonate="no" Return="asyncWait" BinaryRef="MySQLCA" />
     <CustomAction Id="PrecompilePythonFiles.SetProperty" Return="check" Property="PrecompilePythonFiles" Value="[INSTALLDIR]" />

@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Copyright (c) 2026 dev4fun. All rights reserved.
  * Copyright (c) 2009, 2019, Oracle and/or its affiliates. All rights reserved.
 
@@ -54,10 +54,10 @@ namespace MySQL.GUI.SqlStudio
     private void reportBugButton_Click(object sender, EventArgs e)
     {
       if (wbContext.is_commercial())
-        System.Diagnostics.Process.Start("http://support.oracle.com");
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("http://support.oracle.com") { UseShellExecute = true });
       else
         //wbContext.report_bug(errorInfo);
-        System.Diagnostics.Process.Start("http://bugs.mysql.com");
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("http://bugs.mysql.com") { UseShellExecute = true });
     }
 
     private void copyInfoButton_Click(object sender, EventArgs e)

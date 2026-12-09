@@ -92,15 +92,17 @@ namespace MySQL.GUI.SqlStudio.Plugins
     {
       routineNamesListBox.KeyDown += new KeyEventHandler(routineNamesListBox_KeyDown);
 
-      ContextMenu listboxMenu = new ContextMenu();
-      System.Windows.Forms.MenuItem openItem = new System.Windows.Forms.MenuItem("Open routine in its own editor");
+      if (components == null)
+        components = new Container();
+      ContextMenuStrip listboxMenu = new ContextMenuStrip(components);
+      ToolStripMenuItem openItem = new ToolStripMenuItem("Open routine in its own editor");
       openItem.Click += new EventHandler(openItem_Click);
-      listboxMenu.MenuItems.Add(openItem);
-      System.Windows.Forms.MenuItem removeItem = new System.Windows.Forms.MenuItem("Remove routine from the group");
+      listboxMenu.Items.Add(openItem);
+      ToolStripMenuItem removeItem = new ToolStripMenuItem("Remove routine from the group");
       removeItem.Click += new EventHandler(removeItem_Click);
-      listboxMenu.MenuItems.Add(removeItem);
-      listboxMenu.Popup += new EventHandler(listboxMenu_Popup);
-      routineNamesListBox.ContextMenu = listboxMenu;
+      listboxMenu.Items.Add(removeItem);
+      listboxMenu.Opening += listboxMenu_Opening;
+      routineNamesListBox.ContextMenuStrip = listboxMenu;
       routineNamesListBox.AllowDrop = true;
 
       routineNamesListBox.DragEnter += new DragEventHandler(ddlEditor_DragEnter);
@@ -116,9 +118,9 @@ namespace MySQL.GUI.SqlStudio.Plugins
       refresh();
     }
 
-    void listboxMenu_Popup(object sender, EventArgs e)
+    void listboxMenu_Opening(object sender, System.ComponentModel.CancelEventArgs e)
     {
-      ((ContextMenu)sender).MenuItems[0].Enabled = routineNamesListBox.SelectedItem != null;
+      ((ContextMenuStrip)sender).Items[0].Enabled = routineNamesListBox.SelectedItem != null;
     }
 
     void removeItem_Click(object sender, EventArgs e)

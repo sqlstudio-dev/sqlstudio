@@ -78,7 +78,7 @@ bool ButtonWrapper::create(mforms::Button *backend, mforms::ButtonType btype) {
 
       // Show the shield icon only if we are running restricted. Otherwise it is meaningless.
       if (!ControlUtilities::ApplicationHasAdminRights())
-        Button_SetElevationRequiredState((HWND)button->Handle.ToPointer(), true);
+        Button_SetElevationRequiredState((::HWND)button->Handle.ToPointer(), true);
       break;
 
     case mforms::SmallButton:

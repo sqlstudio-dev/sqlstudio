@@ -510,6 +510,11 @@ jobs:
           "MSS_3DPARTY_PATH=$env:RUNNER_TEMP\bundle" >> $env:GITHUB_ENV
           "SHORT_SHA=$($env:GITHUB_SHA.Substring(0, 8))" >> $env:GITHUB_ENV
 
+      - name: Install .NET 10 SDK and Desktop Runtime
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
       # The runner image has the v143 compiler but not its ATL, which
       # wbprivate.be needs (atlbase.h). Installed before anything is built:
       # the VS installer refuses to run (exit code 8006) while MSBuild nodes
@@ -518,10 +523,20 @@ jobs:
         run: |
           $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
           $version = (Get-Content "$vs\VC\Auxiliary\Build\Microsoft.VCToolsVersion.v143.default.txt" -TotalCount 1).Trim()
-          if (Test-Path "$vs\VC\Tools\MSVC\$version\atlmfc\include\atlbase.h") { Write-Host "ATL for $version is installed."; exit 0 }
+          if (Test-Path "$vs\VC\Tools\MSVC\$version\atlmfc\lib\x64\atls.lib") { Write-Host "ATL for $version is installed."; exit 0 }
           $installer = Start-Process -Wait -PassThru "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\setup.exe" `
             -ArgumentList @('modify', '--installPath', "`"$vs`"", '--add', 'Microsoft.VisualStudio.Component.VC.14.44.17.14.ATL', '--quiet', '--norestart', '--nocache')
-          if (-not (Test-Path "$vs\VC\Tools\MSVC\$version\atlmfc\include\atlbase.h")) { throw "ATL for $version was not installed (installer exit code $($installer.ExitCode))" }
+          if (-not (Test-Path "$vs\VC\Tools\MSVC\$version\atlmfc\lib\x64\atls.lib")) { throw "ATL for $version was not installed (installer exit code $($installer.ExitCode))" }
+
+      - name: Test .NET 10 runtime compatibility
+        run: |
+          dotnet run --project testing/dotnet-runtime/RuntimeRegressionTests.csproj -c Release
+          if ($LASTEXITCODE) { throw "Runtime compatibility tests failed with exit code $LASTEXITCODE" }
+
+      - name: Test .NET 10 UI compatibility
+        run: |
+          dotnet run --project testing/dotnet-ui/UiCompatibilityTests.csproj -c Release
+          if ($LASTEXITCODE) { throw "UI compatibility tests failed with exit code $LASTEXITCODE" }
 
       # Only what a Release build of the app needs: no Debug libraries
       # (debug), build-time tools (_tools) or build trees (_work). The path
@@ -536,7 +551,7 @@ jobs:
             !${{ runner.temp }}/bundle/_work
             !${{ runner.temp }}/bundle/_tools
             !${{ runner.temp }}/bundle/debug
-          key: bundle-windows-x64-${{ env.PLATFORM_TOOLSET }}-${{ hashFiles('build/windows/libs.txt', 'build/windows/build_3rdparty.ps1') }}
+          key: bundle-windows-x64-${{ env.PLATFORM_TOOLSET }}-${{ hashFiles('build/windows/libs.txt', 'build/windows/build_3rdparty.ps1', 'build/windows/HtmlRenderer.net10.csproj', 'build/windows/HtmlRenderer.Resources.cs') }}
 
       # The cairo/glib build uses an MSYS2 MinGW pkg-config with libffi-8.dll
       # next to it, from C:\msys64 (preinstalled on the runner). Its bin
@@ -619,6 +634,18 @@ jobs:
           Set-Content -LiteralPath "dist\$name.sha256" -Value "$hash  $name" -Encoding ascii -NoNewline
           Get-ChildItem dist | Format-Table Name, Length
 
+      - name: Test .NET 10 installer custom actions
+        run: |
+          $nativeAction = Join-Path $PWD 'build\msi\obj\x64\community\Release\MySQLCA-native\MySQLCA.dll'
+          dotnet build testing/dotnet-installer/NativeActionProbe.wixproj -c Release `
+            "-p:NativeActionPath=$nativeAction" -p:InstallerPlatform=x64 -p:AcceptEula=wix7
+          if ($LASTEXITCODE) { throw "Native action probe build failed with exit code $LASTEXITCODE" }
+          $payload = @(Get-ChildItem "$env:RUNNER_TEMP\msi-payload" -Directory)[0].FullName
+          dotnet run --project testing/dotnet-installer/InstallerCompatibilityTests.csproj -c Release -- `
+            $nativeAction build/msi/bin/x64/community/sql_studio.msi $payload `
+            artifacts/net10-installer-probe/x64/native-action-probe.msi
+          if ($LASTEXITCODE) { throw "Installer compatibility tests failed with exit code $LASTEXITCODE" }
+
       - uses: actions/upload-artifact@v7
         with:
           name: sql-studio-windows-x64-${{ env.SHORT_SHA }}
@@ -638,6 +665,11 @@ jobs:
         shell: pwsh
 
     steps:
+      - name: Install .NET 10 SDK and Desktop Runtime
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
       - name: Set paths
         run: |
           "SHORT_SHA=$($env:GITHUB_SHA.Substring(0, 8))" >> $env:GITHUB_ENV
@@ -721,7 +753,7 @@ jobs:
           # Custom actions run with Return="ignore", so msiexec succeeds even when they
           # cannot start. DeleteFolders and DeleteFilesWildcard are not checked: they
           # report folders the uninstall has already removed.
-          $caErrors = @(Select-String -Path smoke-test\msi-*.log -Pattern 'SFXCA: Failed|Exception in CustomAction (PrecompilePythonFiles|DeletePycacheFolders)')
+          $caErrors = @(Select-String -Path smoke-test\msi-*.log -Pattern 'SFXCA: Failed|Error 1723|Exception in CustomAction (PrecompilePythonFiles|DeletePycacheFolders)')
           if ($caErrors) { $caErrors | ForEach-Object { Write-Host $_.Line }; throw "Custom actions failed (see the msiexec logs)" }
           if (Test-Path -LiteralPath $env:INSTALLED_APP) {
             Get-ChildItem -LiteralPath $env:INSTALLED_APP -Recurse | Select-Object -First 20 | Format-Table FullName
