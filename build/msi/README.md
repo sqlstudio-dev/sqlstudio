@@ -10,6 +10,9 @@ The `http://wixtoolset.org/schemas/v4/wxs` namespace is also used by WiX 7.
 
 - Windows x64 with Visual Studio 2026 and the .NET 10 SDK (a newer SDK that
   supports targeting .NET 10 also works).
+- The v145 C++ toolset with MSVC 14.52 or newer, including its matching x64 ATL
+  component. The Windows C++ project files, build script and CI use v145,
+  including when the solution is built directly in Visual Studio.
 - The x64 .NET Desktop Runtime 10 on target machines. The application uses a
   framework-dependent folder deployment; a plain .NET runtime is insufficient
   for its Windows Forms UI. The MSI checks for a compatible 10.0 patch version.
@@ -84,16 +87,28 @@ and edition-specific license files). No signing service is invoked by an SDK bui
 From the repository root, build and publish the Windows application with:
 
 ```powershell
-.\build\windows\compile.ps1 -Action build -Configuration Release -PlatformToolset v143
+.\build\windows\compile.ps1 -Action build -Configuration Release -PlatformToolset v145
 dotnet run --project testing/dotnet-runtime/RuntimeRegressionTests.csproj -c Release
 dotnet run --project testing/dotnet-ui/UiCompatibilityTests.csproj -c Release
+dotnet run --project testing/dotnet-ui/UiCompatibilityTests.csproj -c Release -- --interop-dir bin/x64/Release
 ```
 
 The two package-free regression runners exercise single-instance IPC, managed
 and COM drag data, image lifetime, visibility, and cancellation during tree model
 replacement. They do not require a MySQL server. The third-party bundle must be
-built with the same v143 toolset and the current `build_3rdparty.ps1` recipe,
-including the .NET 10 HTML Renderer.
+built with a toolset no newer than the application's linker; existing compatible
+v143 or v145 native libraries can be reused with the v145 / MSVC 14.52+ linker.
+Libraries compiled with `/GL` or `/LTCG` require the exact matching build tools.
+The bundle must include the .NET 10 HTML Renderer from the current
+`build_3rdparty.ps1` recipe. Ship a Visual C++ runtime at least as new as the
+newest toolset used by an application component.
+For an explicit older-toolset build, use a separate `-BundleDir` built with that
+toolset. Reusing the same CMake cache or completion stamps across toolsets can
+retain newer static libraries that an older linker cannot consume.
+The UI runner's `--interop-dir` mode uses the built C++/CLI assembly: it JITs the
+fill-layout methods and exercises hidden panel/group-box controls, including
+the queued callback that applies child bounds. This catches invalid IL that
+assembly loading and compilation alone do not detect.
 
 After building the MSI, test the native custom-action exports without installing
 the product (replace the distribution path with the staged directory):

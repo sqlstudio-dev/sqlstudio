@@ -48,6 +48,7 @@ $script:ProjectRoot = [System.IO.Path]::GetFullPath((Join-Path $script:ScriptDir
 $script:ProjectParent = Split-Path -Parent $script:ProjectRoot
 $script:VsEnvLoaded = $false
 $script:ResolvedPlatformToolset = $null
+$script:ResolvedVCToolsVersion = $null
 $script:VsPath = $null
 $script:MSBuildPath = $null
 
@@ -174,28 +175,31 @@ function Resolve-PlatformToolset {
         return $PlatformToolset
     }
 
-    # Keep the known-working C++/CLI compiler even when using VS 2026.
-    # v145 currently emits invalid IL in boost::function constructors.
-    return "v143"
+    return "v145"
 }
 
-function Assert-V143AtlSupport {
-    if ($script:ResolvedPlatformToolset -ne "v143") {
-        return
-    }
-
+function Resolve-VCToolsVersion {
     $selectedToolsVersion = $VCToolsVersion
     if (-not $selectedToolsVersion) {
-        $versionFile = Join-Path $script:VsPath "VC\Auxiliary\Build\Microsoft.VCToolsVersion.v143.default.txt"
+        $versionFile = Join-Path $script:VsPath ("VC\Auxiliary\Build\Microsoft.VCToolsVersion.{0}.default.txt" -f $script:ResolvedPlatformToolset)
         if (-not (Test-Path -LiteralPath $versionFile -PathType Leaf)) {
-            throw "MSVC v143 is not installed under $($script:VsPath). Install the MSVC v143 x64/x86 build tools and matching C++ ATL component with Visual Studio Installer."
+            throw "MSVC $($script:ResolvedPlatformToolset) is not installed under $($script:VsPath). Install the matching x64/x86 build tools and ATL component, or select an installed -PlatformToolset explicitly."
         }
         $selectedToolsVersion = (Get-Content -LiteralPath $versionFile -TotalCount 1).Trim()
     }
+    if ($selectedToolsVersion -notmatch '^\d+(\.\d+){1,3}$') {
+        throw "Invalid MSVC tools version: $selectedToolsVersion"
+    }
+    if ($script:ResolvedPlatformToolset -eq "v145" -and [version]$selectedToolsVersion -lt [version]'14.52') {
+        throw "C++/CLI with v145 requires MSVC 14.52 or later. Update Visual Studio 2026 and its MSVC build tools."
+    }
+    return $selectedToolsVersion
+}
 
-    $atlLibrary = Join-Path $script:VsPath "VC\Tools\MSVC\$selectedToolsVersion\atlmfc\lib\x64\atls.lib"
+function Assert-AtlSupport {
+    $atlLibrary = Join-Path $script:VsPath "VC\Tools\MSVC\$($script:ResolvedVCToolsVersion)\atlmfc\lib\x64\atls.lib"
     if (-not (Test-Path -LiteralPath $atlLibrary -PathType Leaf)) {
-        throw "The selected MSVC v143 toolset ($selectedToolsVersion) is missing x64 ATL: $atlLibrary. Install C++ ATL for this v143 toolset with Visual Studio Installer, then retry. The CI installs component Microsoft.VisualStudio.Component.VC.14.44.17.14.ATL."
+        throw "The selected MSVC $($script:ResolvedPlatformToolset) toolset ($($script:ResolvedVCToolsVersion)) is missing x64 ATL: $atlLibrary. Install matching C++ ATL with Visual Studio Installer, then retry."
     }
 }
 
@@ -206,6 +210,7 @@ function Enter-VsBuildEnvironment {
 
     $script:VsPath = Get-VSInstallPath
     $script:ResolvedPlatformToolset = Resolve-PlatformToolset
+    $script:ResolvedVCToolsVersion = Resolve-VCToolsVersion
     $vcVars = Join-Path $script:VsPath "VC\Auxiliary\Build\vcvarsall.bat"
     $msbuildCandidate = Join-Path $script:VsPath "MSBuild\Current\Bin\MSBuild.exe"
     if (-not (Test-Path -LiteralPath $vcVars -PathType Leaf)) {
@@ -216,13 +221,7 @@ function Enter-VsBuildEnvironment {
     }
 
     Write-Info "Loading Visual Studio build environment from $($script:VsPath)"
-    $environmentToolsVersion = $VCToolsVersion
-    if (-not $environmentToolsVersion -and $script:ResolvedPlatformToolset -eq "v143") {
-        $versionFile = Join-Path $script:VsPath "VC\Auxiliary\Build\Microsoft.VCToolsVersion.v143.default.txt"
-        if (Test-Path -LiteralPath $versionFile) {
-            $environmentToolsVersion = (Get-Content -LiteralPath $versionFile -TotalCount 1).Trim()
-        }
-    }
+    $environmentToolsVersion = $script:ResolvedVCToolsVersion
     $versionArgument = ""
     if ($environmentToolsVersion) {
         if ($environmentToolsVersion -notmatch '^\d+(\.\d+){1,3}$') {
@@ -246,7 +245,7 @@ function Enter-VsBuildEnvironment {
         Pop-Location
     }
 
-    Assert-V143AtlSupport
+    Assert-AtlSupport
     $script:VsEnvLoaded = $true
     $script:MSBuildPath = $msbuildCandidate
     Write-Ok "Visual Studio environment ready."
@@ -338,9 +337,7 @@ function New-MSBuildPropertyArguments {
         "/p:PlatformToolset=$script:ResolvedPlatformToolset"
     )
 
-    if ($VCToolsVersion) {
-        $arguments += "/p:VCToolsVersion=$VCToolsVersion"
-    }
+    $arguments += "/p:VCToolsVersion=$($script:ResolvedVCToolsVersion)"
 
     return $arguments
 }
@@ -522,9 +519,7 @@ Write-Info "Platform          : $Platform"
 Write-Info "Visual Studio     : $script:VsPath"
 Write-Info "MSBuild           : $script:MSBuildPath"
 Write-Info "Platform toolset  : $script:ResolvedPlatformToolset"
-if ($VCToolsVersion) {
-    Write-Info "VC tools version  : $VCToolsVersion"
-}
+Write-Info "VC tools version  : $script:ResolvedVCToolsVersion"
 Write-Info "Jobs              : $Jobs"
 Write-Info "Bundle            : $script:BundleDir"
 if ($TestArgs.Count -gt 0) {

@@ -19,4 +19,9 @@
     <GenerateAssemblyTitleAttribute>false</GenerateAssemblyTitleAttribute>
     <GenerateAssemblyVersionAttribute>false</GenerateAssemblyVersionAttribute>
   </PropertyGroup>
+  <Target Name="ValidateCppCliToolsetVersion" BeforeTargets="PrepareForBuild"
+          Condition="'$(MSBuildProjectExtension)' == '.vcxproj' and '$(CLRSupport)' == 'NetCore' and '$(PlatformToolset)' == 'v145' and '$(DesignTimeBuild)' != 'true'">
+    <Error Condition="'$(VCToolsVersion)' != '' and $([MSBuild]::VersionLessThan('$(VCToolsVersion)', '14.52'))"
+           Text="C++/CLI with v145 requires MSVC 14.52 or later. Update Visual Studio 2026 and its MSVC build tools." />
+  </Target>
 </Project>

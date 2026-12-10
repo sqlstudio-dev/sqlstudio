@@ -10,6 +10,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../windows/Net10UiCompatibilitySmoke.cs" Link="Net10UiCompatibilitySmoke.cs" />
+    <Compile Include="../windows/Net10InteropCompatibilitySmoke.cs" Link="Net10InteropCompatibilitySmoke.cs" />
     <Compile Include="../../library/base.windows/ImageListHelper.cs" Link="ImageListHelper.cs" />
     <Compile Include="../../ext/Aga.Controls/**/*.cs"
              Exclude="../../ext/Aga.Controls/**/obj/**;../../ext/Aga.Controls/**/bin/**;../../ext/Aga.Controls/Properties/AssemblyInfo*.cs;../../ext/Aga.Controls/NodeControlCollectionEditor.cs;../../ext/Aga.Controls/StringCollectionEditor.cs"

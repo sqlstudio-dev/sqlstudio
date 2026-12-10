@@ -45,7 +45,7 @@ param(
     [ValidateSet("latest", "2026", "2022")]
     [string]$VisualStudio = "latest",
     [string]$VsInstallPath,
-    # MSVC toolset for every library; "auto" matches compile.ps1's v143 default.
+    # MSVC toolset for every library; "auto" matches compile.ps1's v145 default.
     # The application has to be built with the same or a newer toolset.
     [ValidateSet("auto", "v143", "v145")]
     [string]$PlatformToolset = "auto"
@@ -767,13 +767,15 @@ function Resolve-CMakeGenerator([string]$ResolvedVsPath) {
 }
 
 function Resolve-VsPlatformToolset([string]$ResolvedVsPath) {
-    # Mixed C++/CLI builds use v143 while the v145 compiler emits invalid IL.
-    # Match the app by default; newer-toolset STL libraries cannot always link
-    # with the older linker (for example __std_rotate in GoogleTest).
-    if (Test-Path -LiteralPath (Join-Path $ResolvedVsPath 'VC\Auxiliary\Build\Microsoft.VCToolsVersion.v143.default.txt') -PathType Leaf) {
-        return "v143"
+    # Keep the dependency bundle and application on the same default toolset.
+    $versionFile = Join-Path $ResolvedVsPath 'VC\Auxiliary\Build\Microsoft.VCToolsVersion.v145.default.txt'
+    if (Test-Path -LiteralPath $versionFile -PathType Leaf) {
+        $version = (Get-Content -LiteralPath $versionFile -TotalCount 1).Trim()
+        if ([version]$version -ge [version]'14.52') {
+            return "v145"
+        }
     }
-    throw "MSVC v143 is required by default to match the application. Install its x64/x86 build tools or explicitly select -PlatformToolset v145 for a compatible custom build."
+    throw "MSVC v145 14.52 or later is required by default to match the application. Update Visual Studio 2026, or explicitly select -PlatformToolset v143 for an older-toolset build."
 
 }
 
@@ -795,7 +797,11 @@ function Enter-VsBuildEnvironment {
     $vcVarsArgs = "x64"
     $toolsVersionFile = Join-Path $vsPath ("VC\Auxiliary\Build\Microsoft.VCToolsVersion.{0}.default.txt" -f $script:ResolvedToolset)
     if (Test-Path -LiteralPath $toolsVersionFile -PathType Leaf) {
-        $vcVarsArgs += " -vcvars_ver=" + (Get-Content -LiteralPath $toolsVersionFile -TotalCount 1).Trim()
+        $toolsVersion = (Get-Content -LiteralPath $toolsVersionFile -TotalCount 1).Trim()
+        if ($script:ResolvedToolset -eq 'v145' -and [version]$toolsVersion -lt [version]'14.52') {
+            throw "C++/CLI with v145 requires MSVC 14.52 or later. Update Visual Studio 2026 and its MSVC build tools."
+        }
+        $vcVarsArgs += " -vcvars_ver=" + $toolsVersion
     }
     elseif ($PlatformToolset -ne "auto") {
         throw "The $PlatformToolset toolset is not installed under $vsPath"
@@ -809,6 +815,9 @@ function Enter-VsBuildEnvironment {
                 $parts = $_ -split "=", 2
                 [Environment]::SetEnvironmentVariable($parts[0], $parts[1], "Process")
             }
+        }
+        if ($LASTEXITCODE -ne 0) {
+            throw "Loading the selected Visual Studio compiler environment failed."
         }
     }
     finally {

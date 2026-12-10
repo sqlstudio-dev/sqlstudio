@@ -30,6 +30,9 @@ namespace MySQL {
 
   private
     ref class FillLayout : public System::Windows::Forms::Layout::LayoutEngine {
+    private:
+      static void ApplyContentBounds(System::Windows::Forms::Control ^ control, const Drawing::Rectangle % bounds);
+
     public:
       System::Drawing::Size ComputeLayout(System::Windows::Forms::Control ^ control, Drawing::Size proposedSize,
                                           bool resizeChildren);
@@ -43,7 +46,7 @@ namespace MySQL {
     };
 
   private
-    delegate System::Void ApplyBoundsDelegate(const Drawing::Rectangle % bounds);
+    delegate System::Void ApplyBoundsDelegate(System::Windows::Forms::Control ^ control, const Drawing::Rectangle % bounds);
 
     /**
      * A group box with a fill layout.

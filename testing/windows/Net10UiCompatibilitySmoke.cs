@@ -244,10 +244,16 @@ internal static class Net10UiCompatibilitySmoke
   }
 
   [STAThread]
-  private static int Main()
+  private static int Main(string[] args)
   {
     try
     {
+      if (args.Length != 0)
+      {
+        if (args.Length != 2 || args[0] != "--interop-dir")
+          throw new ArgumentException("Usage: UiCompatibilityTests [--interop-dir <SqlStudio binary directory>]");
+        return Net10InteropCompatibilitySmoke.Run(args[1]);
+      }
       CheckImageList();
       CheckLocalVisibility();
       CheckThreadPoolCancellation();
