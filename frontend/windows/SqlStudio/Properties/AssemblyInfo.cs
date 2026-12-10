@@ -8,7 +8,7 @@ using MySQL.GUI.SqlStudio;
 // associated with an assembly.
 [assembly: AssemblyTitle("SqlStudio")]
 [assembly: AssemblyDescription("MySQL Database Design + SQL Work Tool")]
-[assembly: AssemblyConfiguration("development")]
+[assembly: AssemblyConfiguration("Community")]
 [assembly: AssemblyCompany("dev4fun")]
 [assembly: AssemblyProduct("SqlStudio")]
 [assembly: AssemblyCopyright("Copyright (c) 2026 dev4fun. All rights reserved.")]
@@ -28,5 +28,5 @@ using MySQL.GUI.SqlStudio;
 //      Minor Version 
 //      Release Number
 //
-[assembly: AssemblyVersion("1.0.1")]
-[assembly: AssemblyFileVersion("1.0.1")]
+[assembly: AssemblyVersion("1.1.0")]
+[assembly: AssemblyFileVersion("1.1.0")]
