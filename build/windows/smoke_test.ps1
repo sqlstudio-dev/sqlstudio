@@ -11,7 +11,7 @@ The output directory receives the console output, the application's own log
 inspection when the test fails.
 
 .EXAMPLE
-.\smoke_test.ps1 -AppDir 'C:\SqlStudio 1.0.1 (winx64)' -OutDir smoke-test
+.\smoke_test.ps1 -AppDir 'C:\SqlStudio 1.1.0 (winx64)' -OutDir smoke-test
 #>
 [CmdletBinding()]
 param(
