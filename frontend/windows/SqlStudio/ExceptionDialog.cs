@@ -53,11 +53,7 @@ namespace MySQL.GUI.SqlStudio
 
     private void reportBugButton_Click(object sender, EventArgs e)
     {
-      if (wbContext.is_commercial())
-        System.Diagnostics.Process.Start("http://support.oracle.com");
-      else
-        //wbContext.report_bug(errorInfo);
-        System.Diagnostics.Process.Start("http://bugs.mysql.com");
+      System.Diagnostics.Process.Start("https://github.com/sqlstudio-dev/sqlstudio/issues");
     }
 
     private void copyInfoButton_Click(object sender, EventArgs e)
