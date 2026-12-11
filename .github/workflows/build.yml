@@ -739,7 +739,7 @@ jobs:
 
       - name: Test C++ CLI layout compatibility
         run: |
-          dotnet run --project testing/dotnet-ui/UiCompatibilityTests.csproj -c Release -- --interop-dir bin/x64/Release
+          dotnet run --project testing/dotnet-ui/UiCompatibilityTests.csproj -c $env:CONFIGURATION -- --interop-dir "bin/x64/$env:CONFIGURATION"
           if ($LASTEXITCODE) { throw "C++ CLI layout compatibility tests failed with exit code $LASTEXITCODE" }
 
       # Modules the app imports only when a feature is used: pyodbc for the
