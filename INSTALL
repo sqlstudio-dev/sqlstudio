@@ -102,10 +102,11 @@ app fails at startup with "Bad method token".
   built from it. WiX 7 requires accepting its EULA (Open Source Maintenance
   Fee terms, https://docs.firegiant.com/wix/osmf/); see build/msi/README.md:
 
+  PS> $v = '1.1.0'  # the version in backend/wbprivate/studio/wb_version.h
   PS> build/zip/make_zip.ps1 -BinDir bin\x64\Release -OutDir dist
-  PS> Expand-Archive dist\sql-studio-1.0.1-winx64.zip msi-payload
-  PS> dotnet build build/msi/SqlStudio.wixproj -c Release -p:Edition=community -p:ProductVersion=1.0.1 `
-          -p:InstallerPlatform=x64 -p:Platform=x64 "-p:PayloadDirectory=$PWD\msi-payload\SqlStudio 1.0.1 (winx64)" `
+  PS> Expand-Archive dist\sql-studio-$v-winx64.zip msi-payload
+  PS> dotnet build build/msi/SqlStudio.wixproj -c Release -p:Edition=community -p:ProductVersion=$v `
+          -p:InstallerPlatform=x64 -p:Platform=x64 "-p:PayloadDirectory=$PWD\msi-payload\SqlStudio $v (winx64)" `
           -p:AcceptEula=wix7
 
   The .msi is written to build\msi\bin\x64\community\sql_studio.msi.
