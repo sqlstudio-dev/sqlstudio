@@ -52,8 +52,17 @@ namespace Aga.Controls.Threading
 					_threads.Add(item, Thread.CurrentThread);
 
 				}
-				ExecutionContext.Run(item.Context,
-					delegate { item.Callback(item.State); }, null);
+				item.CancellationToken.ThrowIfCancellationRequested();
+				if (item.Context == null)
+					item.Callback(item.State);
+				else
+					ExecutionContext.Run(item.Context,
+						delegate { item.Callback(item.State); }, null);
+			}
+			catch (OperationCanceledException) when (item != null && item.CancellationToken.IsCancellationRequested)
+			{
+				// Cancellation is observed at safe checkpoints in the callback, never by
+				// aborting a thread-pool thread while it may hold a lock or use a model.
 			}
 			finally
 			{
@@ -88,18 +97,15 @@ namespace Aga.Controls.Threading
 				if (node != null)
 				{
 					_callbacks.Remove(node);
+					item.RequestCancellation();
 					return WorkItemStatus.Queued;
 				}
 				else if (_threads.ContainsKey(item))
 				{
 					if (allowAbort)
-					{
-						_threads[item].Abort();
-						_threads.Remove(item);
-						return WorkItemStatus.Aborted;
-					}
-					else
-						return WorkItemStatus.Executing;
+						item.RequestCancellation();
+					// The callback remains executing until it observes cancellation.
+					return WorkItemStatus.Executing;
 				}
 				else
 					return WorkItemStatus.Completed;
@@ -113,9 +119,23 @@ namespace Aga.Controls.Threading
 				_callbacks.Clear();
 				if (allowAbort)
 				{
-					foreach (Thread t in _threads.Values)
-						t.Abort();
+					foreach (WorkItem item in _threads.Keys)
+						item.RequestCancellation();
 				}
+			}
+		}
+
+		/// <summary>
+		/// Called by cancellable callbacks between model operations. The allowAbort
+		/// parameters now request cooperative cancellation of executing callbacks.
+		/// </summary>
+		public void ThrowIfCancellationRequested()
+		{
+			lock (_callbacks)
+			{
+				foreach (KeyValuePair<WorkItem, Thread> entry in _threads)
+					if (entry.Value == Thread.CurrentThread)
+						entry.Key.CancellationToken.ThrowIfCancellationRequested();
 			}
 		}
 	}

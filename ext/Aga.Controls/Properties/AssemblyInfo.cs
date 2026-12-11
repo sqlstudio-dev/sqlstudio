@@ -6,7 +6,6 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System;
-using System.Security.Permissions;
 
 [assembly: ComVisible(false)]
 [assembly: CLSCompliant(false)]

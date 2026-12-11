@@ -53,6 +53,7 @@ grts/*
 *.Load
 *.NoLoad
 TestResults
+/artifacts/
 SqlStudio1.vsmdi
 [Rr]elease_OSS
 wiztest

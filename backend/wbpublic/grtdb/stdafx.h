@@ -31,7 +31,6 @@
 
 #include <algorithm>
 #include <sstream>
-#include <pcre.h>
 #include <stdio.h>
 #include <cctype>
 #include <map>

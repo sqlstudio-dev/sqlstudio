@@ -112,6 +112,7 @@ namespace MySQL.Controls
     private Color bottomTabSelectedColor = Color.White;
     private Color bottomTabSelectedTextColor = Color.Black;
 
+    [DefaultValue(1f)]
     public float GlyphScale { get; set; } = 1f;
     private Size ScaledIconSize
     {
@@ -1862,6 +1863,7 @@ namespace MySQL.Controls
       }
     }
 
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public Control AuxControl
     {
       get
@@ -1896,7 +1898,8 @@ namespace MySQL.Controls
       }
     }
 
-		public TabStyleType TabStyle
+    [DefaultValue(TabStyleType.TopNormal)]
+    public TabStyleType TabStyle
 		{
 			get { return tabStyle; }
 			set 
@@ -1911,6 +1914,7 @@ namespace MySQL.Controls
       }
 		}
 
+    [DefaultValue(typeof(Padding), "6, 0, 6, 0")]
     public Padding ItemPadding
     {
       get { return itemPadding; }
@@ -1922,6 +1926,7 @@ namespace MySQL.Controls
       }
     }
 
+    [DefaultValue(typeof(Padding), "0, 0, 0, 0")]
     public Padding ContentPadding
     {
       get { return contentPadding; }
@@ -1934,6 +1939,7 @@ namespace MySQL.Controls
     }
 
     [Browsable(true)]
+    [DefaultValue(true)]
     public bool ShowCloseButton
     {
       get { return showCloseButton; }
@@ -1950,6 +1956,7 @@ namespace MySQL.Controls
     }
 
     [Browsable(true)]
+    [DefaultValue(true)]
     public bool ShowFocusState
     {
       get { return showFocusState; }
@@ -1964,9 +1971,11 @@ namespace MySQL.Controls
     }
 
     [Browsable(true)]
+    [DefaultValue(false)]
     public bool CanCloseLastTab { get; set; }
 
     [Browsable(true)]
+    [DefaultValue(false)]
     public bool HideWhenEmpty
     {
       get { return hideWhenEmpty; }
@@ -1984,6 +1993,7 @@ namespace MySQL.Controls
     }
 
     [Browsable(true)]
+    [DefaultValue(200)]
     public int MaxTabSize
     {
       get { return maxTabSize; }
@@ -2002,11 +2012,13 @@ namespace MySQL.Controls
     }
 
     [Browsable(true)]
+    [DefaultValue(false)]
     public bool CanReorderTabs { get; set; }
 
     bool renderWithGlow = true;
 
     [Browsable(true)]
+    [DefaultValue(true)]
     public bool RenderWithGlow
     {
       get { return renderWithGlow; }
@@ -2023,6 +2035,7 @@ namespace MySQL.Controls
     private Color backColor;
 
     [Browsable(true)]
+    [DefaultValue(typeof(Color), "Control")]
     public Color BackgroundColor
     {
       get { return backColor; }
@@ -2037,6 +2050,7 @@ namespace MySQL.Controls
     }
 
     [Browsable(true)]
+    [DefaultValue(true)]
     public bool DefaultTabSwitch
     {
       get { return useDefaultTabSwitchKey; }
@@ -2143,6 +2157,7 @@ namespace MySQL.Controls
       base.OnFormClosed(e);
     }
 
+    [DefaultValue("")]
     public virtual String TabText
     {
       get { return tabText; }
@@ -2174,6 +2189,7 @@ namespace MySQL.Controls
       }
     }
 
+    [DefaultValue("")]
     public virtual String ToolTipText
     {
       get { return toolTipText; }

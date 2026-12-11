@@ -87,6 +87,7 @@ namespace MySQL.GUI.SqlStudio.Plugins
 
     public GrtManager GrtManager { get { return grtManager;} }
 
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public WbContext Context { get; set; }
 
     #endregion Properties

@@ -179,7 +179,7 @@ namespace MySQL.Utilities
     private bool resizable = false;
     
     private Rectangle popupButtonBounds;
-    private ContextMenu tabMenu;
+    private ContextMenuStrip tabMenu;
 
     private ColumnLayout layoutEngine;
 
@@ -196,6 +196,9 @@ namespace MySQL.Utilities
             ControlStyles.UserPaint |
             ControlStyles.AllPaintingInWmPaint |
             ControlStyles.OptimizedDoubleBuffer, true);
+
+      tabMenu = new ContextMenuStrip(components);
+      tabMenu.Opening += TabPopupEventHandler;
     }
 
     public CollapsingPanel(string Caption,
@@ -210,8 +213,6 @@ namespace MySQL.Utilities
       manualHeight = initialHeight;
       Expanded = InitialExpandState;
 
-      tabMenu = new ContextMenu();
-      tabMenu.Popup += new EventHandler(TabPopupEventHandler);
     }
 
     /// <summary> 
@@ -249,10 +250,11 @@ namespace MySQL.Utilities
 
     #region Events
 
-    private void TabPopupEventHandler(System.Object sender, System.EventArgs e)
+    private void TabPopupEventHandler(object sender, CancelEventArgs e)
     {
-      // Clear all previously added MenuItems.
-      tabMenu.MenuItems.Clear();
+      // Rebuild the menu from the current tabs and release the old items.
+      while (tabMenu.Items.Count > 0)
+        tabMenu.Items[0].Dispose();
 
       for (int i = 0; i < cachedTabWidths.Count; i++)
       {
@@ -270,17 +272,20 @@ namespace MySQL.Utilities
           description = "Description";
         }
 
-        MenuItem item = new MenuItem(caption);
+        ToolStripMenuItem item = new ToolStripMenuItem(caption);
         item.Click += new EventHandler(tabMenuItemClick);
         item.Checked = selectedTabIndex == i;
-        tabMenu.MenuItems.Add(item);
+        item.Tag = i;
+        tabMenu.Items.Add(item);
       }
+
+      e.Cancel = tabMenu.Items.Count == 0;
     }
 
     void tabMenuItemClick(object sender, EventArgs e)
     {
-      MenuItem item = (MenuItem)sender;
-      SelectedTabIndex = item.Index;
+      ToolStripMenuItem item = (ToolStripMenuItem)sender;
+      SelectedTabIndex = (int)item.Tag;
     }
 
     protected override void OnControlAdded(ControlEventArgs e)
@@ -1098,6 +1103,7 @@ namespace MySQL.Utilities
 
     [Bindable(true), Category("Appearance"),
     Description("The mode the panel is displayed.")]
+    [DefaultValue(CollapsingPanelDisplayMode.Normal)]
     public CollapsingPanelDisplayMode DisplayMode
     {
       get { return displayMode; }
@@ -1110,6 +1116,7 @@ namespace MySQL.Utilities
 
     [Bindable(true), Category("Appearance"),
     Description("The visual style of the panel.")]
+    [DefaultValue(CollapsingPanelStyle.Flat)]
     public CollapsingPanelStyle Style
     {
       get { return style; }
@@ -1137,6 +1144,7 @@ namespace MySQL.Utilities
 
     [Bindable(true), Category("Appearance"),
     Description("The caption displayed in the panel header.")]
+    [DefaultValue("Caption")]
     public string HeaderCaption
     {
       get { return headerCaption; }
@@ -1149,6 +1157,7 @@ namespace MySQL.Utilities
 
     [Bindable(true), Category("Appearance"),
     Description("The Font used for the panel header.")]
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Visible)]
     public Font HeaderFont
     {
       get { return headerFont; }
@@ -1161,6 +1170,7 @@ namespace MySQL.Utilities
 
     [Bindable(true), Category("Appearance"),
     Description("The vertical space between the header and the client region.")]
+    [DefaultValue(5)]
     public int HeaderSpace
     {
       get { return headerSpace; }
@@ -1174,6 +1184,7 @@ namespace MySQL.Utilities
 
     [Bindable(true), Category("Appearance"),
     Description("The vertical space used for the header bar.")]
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Visible)]
     public int HeaderHeight
     {
       get { return headerHeight; }
@@ -1186,6 +1197,7 @@ namespace MySQL.Utilities
 
     [Bindable(true), Category("Appearance"),
     Description("The Font used for the tab header captions.")]
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Visible)]
     public Font TabHeaderCaptionFont
     {
       get { return tabHeaderCaptionFont; }
@@ -1198,6 +1210,7 @@ namespace MySQL.Utilities
 
     [Bindable(true), Category("Appearance"),
     Description("The Font used for the tab header descriptions.")]
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Visible)]
     public Font TabHeaderDescriptionFont
     {
       get { return tabHeaderDescriptionFont; }
@@ -1210,6 +1223,7 @@ namespace MySQL.Utilities
 
     [Bindable(true), Category("Appearance"),
     Description("The ImageList holding the icons of the tab headers.")]
+    [DefaultValue(null)]
     public ImageList TabHeaderImageList
     {
       get { return tabHeaderImageList; }
@@ -1296,6 +1310,7 @@ namespace MySQL.Utilities
 
     [Bindable(true), Category("Behavior"),
     Description("Specifies the index of the currently selected tab. The tab index is 1 based.")]
+    [DefaultValue(0)]
     public int SelectedTabIndex
     {
       get { return selectedTabIndex; }
@@ -1327,6 +1342,7 @@ namespace MySQL.Utilities
 
     [Bindable(true), Category("Behavior"),
     Description("If set to true the tab action buttons will be displayed and activated.")]
+    [DefaultValue(false)]
     public bool DisplayTabActionButtons
     {
       get { return displayTabActionButtons; }
@@ -1343,6 +1359,7 @@ namespace MySQL.Utilities
 
     [Bindable(true), Category("Behavior"),
     Description("If set to true the custom buttons will be displayed and activated.")]
+    [DefaultValue(false)]
     public bool DisplayCustomButtons
     {
       get { return displayCustomButtons; }
@@ -1359,6 +1376,7 @@ namespace MySQL.Utilities
 
     [Bindable(true), Category("Behavior"),
     Description("Allows to activate a certain custom button by code.")]
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public int ActiveCustomButton
     {
       get

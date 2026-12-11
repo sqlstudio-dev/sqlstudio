@@ -99,6 +99,7 @@ namespace Aga.Controls.Tree
 		}
 
 		private bool _suspendSelectionEvent;
+		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
 		protected internal bool SuspendSelectionEvent
 		{
 			get { return _suspendSelectionEvent; }
@@ -120,6 +121,7 @@ namespace Aga.Controls.Tree
 		}
 
 		private TreeNodeAdv _selectionStart;
+		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
 		internal TreeNodeAdv SelectionStart
 		{
 			get { return _selectionStart; }
@@ -127,6 +129,7 @@ namespace Aga.Controls.Tree
 		}
 
 		private InputState _input;
+		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
 		internal InputState Input
 		{
 			get { return _input; }
@@ -137,6 +140,7 @@ namespace Aga.Controls.Tree
 		}
 
 		private bool _itemDragMode;
+		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
 		internal bool ItemDragMode
 		{
 			get { return _itemDragMode; }
@@ -144,6 +148,7 @@ namespace Aga.Controls.Tree
 		}
 
 		private Point _itemDragStart;
+		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
 		internal Point ItemDragStart
 		{
 			get { return _itemDragStart; }
@@ -183,6 +188,7 @@ namespace Aga.Controls.Tree
 		}
 
 		private int _firstVisibleRow;
+		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
 		internal int FirstVisibleRow
 		{
 			get { return _firstVisibleRow; }
@@ -324,7 +330,7 @@ namespace Aga.Controls.Tree
 		}
 
 		private ITreeModel _model;
-		[Category("Data")]
+		[Category("Data"), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
 		public ITreeModel Model
 		{
 			get { return _model; }
@@ -518,7 +524,7 @@ namespace Aga.Controls.Tree
 		}
 
 		private Color _lineColor = SystemColors.ControlDark;
-		[Category("Behavior")]
+		[Category("Behavior"), DefaultValue(typeof(Color), "ControlDark")]
 		public Color LineColor
 		{
 			get { return _lineColor; }
@@ -532,7 +538,7 @@ namespace Aga.Controls.Tree
 
     // by mikel
     private Color _gridColor = SystemColors.Control;
-    [Category("Behavior")]
+    [Category("Behavior"), DefaultValue(typeof(Color), "Control")]
     public Color GridColor
     {
       get { return _gridColor; }
@@ -545,7 +551,7 @@ namespace Aga.Controls.Tree
     }
 
     private Color _dragDropMarkColor = Color.Black;
-		[Category("Behavior")]
+		[Category("Behavior"), DefaultValue(typeof(Color), "Black")]
 		public Color DragDropMarkColor
 		{
 			get { return _dragDropMarkColor; }
@@ -611,7 +617,7 @@ namespace Aga.Controls.Tree
 		#region RunTime
 
 		private IToolTipProvider _defaultToolTipProvider = null;
-		[Browsable(false)]
+		[Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
 		public IToolTipProvider DefaultToolTipProvider
 		{
 			get { return _defaultToolTipProvider; }
@@ -641,7 +647,7 @@ namespace Aga.Controls.Tree
 		}
 
 		private DropPosition _dropPosition;
-		[Browsable(false)]
+		[Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
 		public DropPosition DropPosition
 		{
 			get { return _dropPosition; }
@@ -665,7 +671,7 @@ namespace Aga.Controls.Tree
 			}
 		}
 
-		[Browsable(false)]
+		[Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
 		public TreeNodeAdv SelectedNode
 		{
 			get
@@ -711,7 +717,7 @@ namespace Aga.Controls.Tree
 		}
 
 		private TreeNodeAdv _currentNode;
-		[Browsable(false)]
+		[Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
 		public TreeNodeAdv CurrentNode
 		{
 			get { return _currentNode; }
@@ -727,7 +733,7 @@ namespace Aga.Controls.Tree
     /// <summary>
     /// Indicates the distance the content is scrolled to the left (x) and number of rows scrolled down (y)
     /// </summary>
-    [Browsable(false)]
+    [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public Point ScrollPosition
     {
         get { return new Point(_hScrollBar.Value, _vScrollBar.Value); }

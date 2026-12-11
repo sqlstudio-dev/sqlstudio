@@ -44,6 +44,7 @@ namespace Aga.Controls.Tree.NodeControls
 		}
 
 		private TreeColumn _parentColumn;
+		[DefaultValue(null)]
 		public TreeColumn ParentColumn
 		{
 			get { return _parentColumn; }
@@ -69,6 +70,7 @@ namespace Aga.Controls.Tree.NodeControls
 		}
 
 		private int _leftMargin = 0;
+		[DefaultValue(0)]
 		public int LeftMargin
 		{
 			get { return _leftMargin; }

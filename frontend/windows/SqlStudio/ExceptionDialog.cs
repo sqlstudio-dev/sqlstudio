@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Copyright (c) 2026 dev4fun. All rights reserved.
  * Copyright (c) 2009, 2019, Oracle and/or its affiliates. All rights reserved.
 
@@ -53,7 +53,10 @@ namespace MySQL.GUI.SqlStudio
 
     private void reportBugButton_Click(object sender, EventArgs e)
     {
-      System.Diagnostics.Process.Start("https://github.com/sqlstudio-dev/sqlstudio/issues");
+      System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/sqlstudio-dev/sqlstudio/issues")
+      {
+        UseShellExecute = true
+      });
     }
 
     private void copyInfoButton_Click(object sender, EventArgs e)

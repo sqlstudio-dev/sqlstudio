@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Copyright (c) 2026 dev4fun. All rights reserved.
  * Copyright (c) 2009, 2019, Oracle and/or its affiliates. All rights reserved.
 
@@ -24,72 +24,90 @@
  * 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA 
  */
 
-﻿using System;
-using System.Security.Permissions;
+using System;
+using System.IO;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace MySQL.SqlStudio
 {
-	/// <summary>
-	/// A shared object used for interprocess communication.
-	/// </summary>
-	[Serializable]
-	[PermissionSet(SecurityAction.Demand, Name = "FullTrust")]
-	internal class InstanceProxy : MarshalByRefObject
-	{
-		/// <summary>
-		/// Gets a value indicating whether this instance is first instance.
-		/// </summary>
-		/// <value>
-		/// 	<c>true</c> if this instance is first instance; otherwise, <c>false</c>.
-		/// </value>
-		public static bool IsFirstInstance { get; internal set; }
+  // Bounded, versioned data only. No CLR types are supplied by the other process.
+  internal static class InstanceProxy
+  {
+    private const int ProtocolVersion = 1;
+    private const int MaxMessageBytes = 4 * 1024 * 1024;
+    private const int MaxArguments = 1024;
+    private static readonly Encoding Utf8 = new UTF8Encoding(false, true);
 
-		/// <summary>
-		/// Gets the command line args.
-		/// </summary>
-		/// <value>The command line args.</value>
-		public static string[] CommandLineArgs { get; internal set; }
+    internal static byte[] EncodeArguments(string[] arguments)
+    {
+      if (arguments.Length > MaxArguments)
+        throw new InvalidDataException("Too many command line arguments.");
+      using (MemoryStream payload = new MemoryStream())
+      using (BinaryWriter writer = new BinaryWriter(payload, Utf8, true))
+      {
+        writer.Write(ProtocolVersion);
+        writer.Write(arguments.Length);
+        foreach (string argument in arguments)
+        {
+          byte[] bytes = Utf8.GetBytes(argument);
+          if (payload.Length + 4 + bytes.Length > MaxMessageBytes)
+            throw new InvalidDataException("Command line arguments exceed the IPC size limit.");
+          writer.Write(bytes.Length);
+          writer.Write(bytes);
+        }
+        using (MemoryStream frame = new MemoryStream())
+        using (BinaryWriter frameWriter = new BinaryWriter(frame, Utf8, true))
+        {
+          frameWriter.Write((int)payload.Length);
+          frameWriter.Write(payload.ToArray());
+          return frame.ToArray();
+        }
+      }
+    }
 
-		/// <summary>
-		/// Sets the command line args.
-		/// </summary>
-		/// <param name="isFirstInstance">if set to <c>true</c> [is first instance].</param>
-		/// <param name="commandLineArgs">The command line args.</param>
-		public void SetCommandLineArgs(bool isFirstInstance, string[] commandLineArgs)
-		{
-			IsFirstInstance = isFirstInstance;
-			CommandLineArgs = commandLineArgs;
-		}
-	}
+    internal static async Task<string[]> ReadArgumentsAsync(Stream stream, CancellationToken cancellationToken)
+    {
+      byte[] header = new byte[4];
+      await stream.ReadExactlyAsync(header, cancellationToken).ConfigureAwait(false);
+      int size = System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(header);
+      if (size < 8 || size > MaxMessageBytes)
+        throw new InvalidDataException("Invalid single-instance message size.");
+      byte[] bytes = new byte[size];
+      await stream.ReadExactlyAsync(bytes, cancellationToken).ConfigureAwait(false);
+      using (MemoryStream payload = new MemoryStream(bytes, false))
+      using (BinaryReader reader = new BinaryReader(payload, Utf8))
+      {
+        if (reader.ReadInt32() != ProtocolVersion)
+          throw new InvalidDataException("Unsupported single-instance protocol version.");
+        int count = reader.ReadInt32();
+        if (count < 0 || count > MaxArguments)
+          throw new InvalidDataException("Invalid command line argument count.");
+        string[] arguments = new string[count];
+        for (int i = 0; i < count; i++)
+        {
+          int length = reader.ReadInt32();
+          if (length < 0 || length > payload.Length - payload.Position)
+            throw new InvalidDataException("Invalid command line argument length.");
+          arguments[i] = Utf8.GetString(reader.ReadBytes(length));
+        }
+        if (payload.Position != payload.Length)
+          throw new InvalidDataException("Unexpected single-instance message data.");
+        return arguments;
+      }
+    }
+  }
 
-	/// <summary>
-	/// 
-	/// </summary>
-	public class InstanceCallbackEventArgs : EventArgs
-	{
-		/// <summary>
-		/// Initializes a new instance of the <see cref="InstanceCallbackEventArgs"/> class.
-		/// </summary>
-		/// <param name="isFirstInstance">if set to <c>true</c> [is first instance].</param>
-		/// <param name="commandLineArgs">The command line args.</param>
-		internal InstanceCallbackEventArgs(bool isFirstInstance, string[] commandLineArgs)
-		{
-			IsFirstInstance = isFirstInstance;
-			CommandLineArgs = commandLineArgs;
-		}
+  public class InstanceCallbackEventArgs : EventArgs
+  {
+    internal InstanceCallbackEventArgs(bool isFirstInstance, string[] commandLineArgs)
+    {
+      IsFirstInstance = isFirstInstance;
+      CommandLineArgs = commandLineArgs;
+    }
 
-		/// <summary>
-		/// Gets a value indicating whether this instance is first instance.
-		/// </summary>
-		/// <value>
-		/// 	<c>true</c> if this instance is first instance; otherwise, <c>false</c>.
-		/// </value>
-		public bool IsFirstInstance { get; private set; }
-
-		/// <summary>
-		/// Gets or sets the command line args.
-		/// </summary>
-		/// <value>The command line args.</value>
-		public string[] CommandLineArgs { get; private set; }
-	}
+    public bool IsFirstInstance { get; private set; }
+    public string[] CommandLineArgs { get; private set; }
+  }
 }

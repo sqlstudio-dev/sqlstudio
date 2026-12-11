@@ -36,6 +36,7 @@ using namespace System::Runtime::InteropServices;
 
 #pragma make_public(mdc::KeyInfo)
 #pragma make_public(mdc::CanvasView)
+#pragma make_public(mdc::EventState)
 
 namespace MySQL {
   namespace GUI {

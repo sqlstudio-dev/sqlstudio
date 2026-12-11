@@ -147,7 +147,7 @@ void MenuWrapper::popup_at(mforms::Menu *backend, mforms::Object *control, int x
     POINT point;
     point.x = (int)(short)LOWORD(position);
     point.y = (int)(short)HIWORD(position);
-    HWND window = WindowFromPoint(point);
+    ::HWND window = WindowFromPoint(point);
     controller = Control::FromHandle(IntPtr(window));
   }
 

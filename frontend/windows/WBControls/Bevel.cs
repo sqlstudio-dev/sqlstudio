@@ -173,6 +173,7 @@ namespace MySQL.Utilities
 
 		[Bindable(true), Category("Appearance"),
 		Description("The style the bevel should use.")]
+		[DesignerSerializationVisibility(DesignerSerializationVisibility.Visible)]
 		public BevelStyleType BevelStyle
 		{
 			get { return bevelStyle; }
@@ -185,6 +186,7 @@ namespace MySQL.Utilities
 
 		[Bindable(true), Category("Appearance"),
 		Description("The style the bevel should use.")]
+		[DesignerSerializationVisibility(DesignerSerializationVisibility.Visible)]
 		public Border3DSide BorderSide
 		{
 			get { return borderSide; }

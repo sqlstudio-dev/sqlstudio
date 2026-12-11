@@ -129,7 +129,7 @@ public:
         SCROLLINFO si = {0};
         si.cbSize = sizeof(si);
         si.fMask = SIF_TRACKPOS;
-        GetScrollInfo((HWND)Handle.ToPointer(), SB_HORZ, &si);
+        GetScrollInfo((::HWND)Handle.ToPointer(), SB_HORZ, &si);
         SetOffset(-si.nTrackPos, verticalOffset);
         break;
       }
@@ -181,7 +181,7 @@ public:
         SCROLLINFO si = {0};
         si.cbSize = sizeof(si);
         si.fMask = SIF_TRACKPOS;
-        GetScrollInfo((HWND)Handle.ToPointer(), SB_VERT, &si);
+        GetScrollInfo((::HWND)Handle.ToPointer(), SB_VERT, &si);
         SetOffset(horizontalOffset, -si.nTrackPos);
         break;
       }
@@ -248,7 +248,7 @@ public:
     verticalOffset = y;
 
     if (deltaX != 0 || deltaY != 0)
-      ScrollWindow((HWND)Handle.ToPointer(), deltaX, deltaY, NULL, NULL);
+      ScrollWindow((::HWND)Handle.ToPointer(), deltaX, deltaY, NULL, NULL);
 
     if (updateCount == 0) {
       UpdateHorizontalScrollbar(-1);
@@ -313,7 +313,7 @@ public:
         if (!autoHideScrollbars)
         si.fMask |= SIF_DISABLENOSCROLL;
     }
-    SetScrollInfo((HWND)Handle.ToPointer(), SB_HORZ, &si, true);
+    SetScrollInfo((::HWND)Handle.ToPointer(), SB_HORZ, &si, true);
 
     SetOffset(horizontalOffset, verticalOffset);
 
@@ -350,7 +350,7 @@ public:
         if (!autoHideScrollbars)
         si.fMask |= SIF_DISABLENOSCROLL;
     }
-    SetScrollInfo((HWND)Handle.ToPointer(), SB_VERT, &si, true);
+    SetScrollInfo((::HWND)Handle.ToPointer(), SB_VERT, &si, true);
 
     SetOffset(horizontalOffset, newVerticalOffset);
 

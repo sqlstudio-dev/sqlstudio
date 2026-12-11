@@ -85,6 +85,7 @@ namespace MySQL.GUI.SqlStudio.Plugins
       set { initializingControls = value; }
     }
 
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public new Control ActiveControl
     {
       get
@@ -103,6 +104,7 @@ namespace MySQL.GUI.SqlStudio.Plugins
       }
     }
 
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public ObjectEditorView ContainerForm { get; set; }
 
     protected BaseEditorWrapper Backend
