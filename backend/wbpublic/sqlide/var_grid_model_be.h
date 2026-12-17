@@ -95,11 +95,11 @@ public:
   typedef std::vector<std::string> Column_names;
   typedef std::vector<std::string> DBColumn_types;
   typedef std::vector<sqlite::variant_t> Column_types;
-  typedef Data::const_iterator Cell_const;
+  typedef ::Data::const_iterator Cell_const;
   typedef std::vector<int> Column_flags;
 
 protected:
-  typedef Data::iterator Cell;
+  typedef ::Data::iterator Cell;
 
 public:
   virtual bec::IconId get_field_icon(const bec::NodeId &node, ColumnId column, bec::IconSize size);
@@ -140,7 +140,7 @@ public:
   virtual bool set_field_null(const bec::NodeId &node, ColumnId column);
 
 public:
-  virtual const Data &data() {
+  virtual const ::Data &data() {
     return _data;
   }
 
@@ -150,7 +150,7 @@ protected:
   void add_column(const std::string &name, const sqlite::variant_t &type);
 
 protected:
-  Data _data;
+  ::Data _data;
   RowId _row_count;
   ColumnId _column_count;
   Column_names _column_names;

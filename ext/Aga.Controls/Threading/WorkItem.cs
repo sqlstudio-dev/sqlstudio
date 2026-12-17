@@ -14,6 +14,10 @@ namespace Aga.Controls.Threading
 		private WaitCallback _callback;
 		private object _state;
 		private ExecutionContext _ctx;
+		private readonly CancellationTokenSource _cancellation = new CancellationTokenSource();
+
+		internal CancellationToken CancellationToken { get { return _cancellation.Token; } }
+		internal void RequestCancellation() { _cancellation.Cancel(); }
 
 		internal WorkItem(WaitCallback wc, object state, ExecutionContext ctx)
 		{

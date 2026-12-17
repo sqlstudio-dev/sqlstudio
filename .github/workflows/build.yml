@@ -540,7 +540,7 @@ jobs:
           retention-days: 14
 
   # x64 build of SqlStudio for Windows on the windows-2025 image (Visual
-  # Studio 2026, building with its v143 toolset).
+  # Studio 2026, building with v145 / MSVC 14.52 or newer).
   # build/windows/build_3rdparty.ps1 builds every library the app links
   # from source.
   #
@@ -559,10 +559,7 @@ jobs:
       run:
         shell: pwsh
     env:
-      # v145 (MSVC 14.51) emits ldftn with a null token in the C++/CLI
-      # boost::function constructors, so the app fails at startup with
-      # "Bad method token". The libraries and the app are built with v143.
-      PLATFORM_TOOLSET: v143
+      PLATFORM_TOOLSET: v145
       # For pull requests github.ref is refs/pull/<n>/merge, so the stage
       # comes from the target branch (base_ref).
       CONFIGURATION: ${{ (github.event_name != 'workflow_dispatch' && (github.event_name == 'pull_request' && github.base_ref || github.ref_name) == 'develop') && 'Debug' || 'Release' }}
@@ -579,18 +576,68 @@ jobs:
         shell: bash
         run: bash tools/ci_version.sh --apply
 
-      # The runner image has the v143 compiler but not its ATL, which
-      # wbprivate.be needs (atlbase.h). Installed before anything is built:
+      - name: Install .NET 10 SDK and Desktop Runtime
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      # Ensure the current compiler and its matching ATL before anything builds:
       # the VS installer refuses to run (exit code 8006) while MSBuild nodes
       # left over from a build are still running.
-      - name: Install ATL for v143
+      - name: Ensure MSVC 14.52 and latest ATL
         run: |
-          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
-          $version = (Get-Content "$vs\VC\Auxiliary\Build\Microsoft.VCToolsVersion.v143.default.txt" -TotalCount 1).Trim()
-          if (Test-Path "$vs\VC\Tools\MSVC\$version\atlmfc\include\atlbase.h") { Write-Host "ATL for $version is installed."; exit 0 }
-          $installer = Start-Process -Wait -PassThru "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\setup.exe" `
-            -ArgumentList @('modify', '--installPath', "`"$vs`"", '--add', 'Microsoft.VisualStudio.Component.VC.14.44.17.14.ATL', '--quiet', '--norestart', '--nocache')
-          if (-not (Test-Path "$vs\VC\Tools\MSVC\$version\atlmfc\include\atlbase.h")) { throw "ATL for $version was not installed (installer exit code $($installer.ExitCode))" }
+          $ErrorActionPreference = 'Stop'
+          $installerDirectory = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer'
+          $vsWhere = Join-Path $installerDirectory 'vswhere.exe'
+          $setup = Join-Path $installerDirectory 'setup.exe'
+          if (-not (Test-Path -LiteralPath $vsWhere) -or -not (Test-Path -LiteralPath $setup)) {
+            throw 'The Windows runner must provide Visual Studio Installer and Visual Studio 2026.'
+          }
+          $vs = (& $vsWhere -latest -products '*' -version '[18,19)' -property installationPath | Select-Object -First 1)
+          if (-not $vs) { throw 'Visual Studio 2026 (18.x) was not found on the Windows runner.' }
+          $vs = $vs.Trim()
+          function Get-V145ToolsVersion {
+            $versionFile = Join-Path $vs 'VC\Auxiliary\Build\Microsoft.VCToolsVersion.v145.default.txt'
+            if (-not (Test-Path -LiteralPath $versionFile)) { return $null }
+            $value = (Get-Content -LiteralPath $versionFile -TotalCount 1).Trim()
+            $parsed = $null
+            if (-not [version]::TryParse($value, [ref]$parsed)) { throw "Invalid v145 toolset version: $value" }
+            return $parsed
+          }
+          function Invoke-VsInstaller([string]$operation, [string[]]$extraArguments = @()) {
+            $arguments = @($operation, '--installPath', "`"$vs`"", '--quiet', '--norestart', '--nocache') + $extraArguments
+            $process = Start-Process -FilePath $setup -WindowStyle Hidden -Wait -PassThru -ArgumentList $arguments
+            if ($process.ExitCode -notin @(0, 3010)) { throw "Visual Studio $operation failed with exit code $($process.ExitCode)." }
+          }
+          $version = Get-V145ToolsVersion
+          if ($null -eq $version -or $version -lt [version]'14.52') {
+            Invoke-VsInstaller 'update'
+          }
+          $version = Get-V145ToolsVersion
+          $atl = if ($null -ne $version) { Join-Path $vs "VC\Tools\MSVC\$version\atlmfc\lib\x64\atls.lib" } else { $null }
+          if ($null -eq $version -or $version -lt [version]'14.52' -or -not $atl -or -not (Test-Path -LiteralPath $atl)) {
+            Invoke-VsInstaller 'modify' @('--add', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '--add', 'Microsoft.VisualStudio.Component.VC.ATL')
+          }
+          $version = Get-V145ToolsVersion
+          if ($null -eq $version -or $version -lt [version]'14.52') {
+            throw 'Visual Studio 2026 update did not provide MSVC v145 14.52 or newer. Update the runner image or its Visual Studio channel.'
+          }
+          $compiler = Join-Path $vs "VC\Tools\MSVC\$version\bin\Hostx64\x64\cl.exe"
+          $atl = Join-Path $vs "VC\Tools\MSVC\$version\atlmfc\lib\x64\atls.lib"
+          if (-not (Test-Path -LiteralPath $compiler) -or -not (Test-Path -LiteralPath $atl)) {
+            throw "MSVC $version x64 build tools or matching ATL are missing after Visual Studio setup. Expected: $compiler and $atl"
+          }
+          Write-Host "Using v145 / MSVC $version with matching x64 ATL."
+
+      - name: Test .NET 10 runtime compatibility
+        run: |
+          dotnet run --project testing/dotnet-runtime/RuntimeRegressionTests.csproj -c Release
+          if ($LASTEXITCODE) { throw "Runtime compatibility tests failed with exit code $LASTEXITCODE" }
+
+      - name: Test .NET 10 UI compatibility
+        run: |
+          dotnet run --project testing/dotnet-ui/UiCompatibilityTests.csproj -c Release
+          if ($LASTEXITCODE) { throw "UI compatibility tests failed with exit code $LASTEXITCODE" }
 
       # Only what a Release build of the app needs: no Debug libraries
       # (debug), build-time tools (_tools) or build trees (_work). The path
@@ -606,7 +653,7 @@ jobs:
             !${{ runner.temp }}/bundle/_work
             !${{ runner.temp }}/bundle/_tools
             !${{ runner.temp }}/bundle/debug
-          key: bundle-windows-x64-${{ env.PLATFORM_TOOLSET }}-${{ hashFiles('build/windows/libs.txt', 'build/windows/build_3rdparty.ps1') }}
+          key: bundle-windows-x64-${{ env.PLATFORM_TOOLSET }}-${{ hashFiles('build/windows/libs.txt', 'build/windows/build_3rdparty.ps1', 'build/windows/HtmlRenderer.net10.csproj', 'build/windows/HtmlRenderer.Resources.cs') }}
 
       # The Debug libraries (debug\lib) are cached on their own, on top of the
       # Release bundle above, so a Debug run on develop does not store a second
@@ -690,6 +737,11 @@ jobs:
           build/windows/check_dll_deps.ps1 -OutputDir bin\x64\$env:CONFIGURATION
           if ($LASTEXITCODE) { throw "check_dll_deps.ps1 failed with exit code $LASTEXITCODE" }
 
+      - name: Test C++ CLI layout compatibility
+        run: |
+          dotnet run --project testing/dotnet-ui/UiCompatibilityTests.csproj -c $env:CONFIGURATION -- --interop-dir "bin/x64/$env:CONFIGURATION"
+          if ($LASTEXITCODE) { throw "C++ CLI layout compatibility tests failed with exit code $LASTEXITCODE" }
+
       # Modules the app imports only when a feature is used: pyodbc for the
       # migration plugins, ssl and hashlib for SSH tunnels and connections.
       # A Debug build runs python_d.exe and has no pyodbc (see above).
@@ -731,6 +783,19 @@ jobs:
           $hash = (Get-FileHash -Algorithm SHA256 "dist\$name").Hash.ToLowerInvariant()
           Set-Content -LiteralPath "dist\$name.sha256" -Value "$hash  $name" -Encoding ascii -NoNewline
           Get-ChildItem dist | Format-Table Name, Length
+
+      - name: Test .NET 10 installer custom actions
+        if: env.CONFIGURATION == 'Release'
+        run: |
+          $nativeAction = Join-Path $PWD 'build\msi\obj\x64\community\Release\MySQLCA-native\MySQLCA.dll'
+          dotnet build testing/dotnet-installer/NativeActionProbe.wixproj -c Release `
+            "-p:NativeActionPath=$nativeAction" -p:InstallerPlatform=x64 -p:AcceptEula=wix7
+          if ($LASTEXITCODE) { throw "Native action probe build failed with exit code $LASTEXITCODE" }
+          $payload = @(Get-ChildItem "$env:RUNNER_TEMP\msi-payload" -Directory)[0].FullName
+          dotnet run --project testing/dotnet-installer/InstallerCompatibilityTests.csproj -c Release -- `
+            $nativeAction build/msi/bin/x64/community/sql_studio.msi $payload `
+            artifacts/net10-installer-probe/x64/native-action-probe.msi
+          if ($LASTEXITCODE) { throw "Installer compatibility tests failed with exit code $LASTEXITCODE" }
 
       - name: Upload packages
         if: env.CONFIGURATION == 'Release'
@@ -782,6 +847,11 @@ jobs:
         shell: pwsh
 
     steps:
+      - name: Install .NET 10 SDK and Desktop Runtime
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
       - name: Set paths
         run: |
           "SHORT_SHA=$($env:GITHUB_SHA.Substring(0, 8))" >> $env:GITHUB_ENV
@@ -865,7 +935,7 @@ jobs:
           # Custom actions run with Return="ignore", so msiexec succeeds even when they
           # cannot start. DeleteFolders and DeleteFilesWildcard are not checked: they
           # report folders the uninstall has already removed.
-          $caErrors = @(Select-String -Path smoke-test\msi-*.log -Pattern 'SFXCA: Failed|Exception in CustomAction (PrecompilePythonFiles|DeletePycacheFolders)')
+          $caErrors = @(Select-String -Path smoke-test\msi-*.log -Pattern 'SFXCA: Failed|Error 1723|Exception in CustomAction (PrecompilePythonFiles|DeletePycacheFolders)')
           if ($caErrors) { $caErrors | ForEach-Object { Write-Host $_.Line }; throw "Custom actions failed (see the msiexec logs)" }
           if (Test-Path -LiteralPath $env:INSTALLED_APP) {
             Get-ChildItem -LiteralPath $env:INSTALLED_APP -Recurse | Select-Object -First 20 | Format-Table FullName

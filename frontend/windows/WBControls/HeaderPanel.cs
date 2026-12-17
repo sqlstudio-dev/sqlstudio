@@ -209,6 +209,7 @@ namespace MySQL.Controls
     #region Properties
 
     private Padding headerPadding = new Padding(5, 0, 0, 0);
+    [DefaultValue(typeof(Padding), "5, 0, 0, 0")]
     public Padding HeaderPadding
     {
       get { return headerPadding; }
@@ -220,6 +221,7 @@ namespace MySQL.Controls
     }
 
     private Color headerColor = Color.FromArgb(255, 73, 97, 132);
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Visible)]
     public Color HeaderColor
     {
       get { return headerColor; }
@@ -234,6 +236,7 @@ namespace MySQL.Controls
     }
 
     private Color headerColorFocused = Color.FromArgb(255, 73, 97, 132);
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Visible)]
     public Color HeaderColorFocused
     {
       get { return headerColorFocused; }
@@ -248,6 +251,7 @@ namespace MySQL.Controls
     }
 
     private Color foreColorFocused = Color.White;
+    [DefaultValue(typeof(Color), "White")]
     public Color ForeColorFocused
     {
       get { return foreColorFocused; }

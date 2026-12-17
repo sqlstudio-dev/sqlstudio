@@ -31,8 +31,10 @@ using System.Runtime.InteropServices.ComTypes;
 
 using MySQL.Utilities.SysUtils;
 using System.IO;
-using System.Runtime.Serialization.Formatters.Binary;
-using System.ComponentModel;
+using System.Runtime.CompilerServices;
+using System.Reflection.Metadata;
+using System.Diagnostics.CodeAnalysis;
+using System.Text;
 
 namespace MySQL.Utilities
 {
@@ -42,6 +44,12 @@ namespace MySQL.Utilities
   {
     public static void SetDataEx(this IDataObject dataObject, string format, object data)
     {
+      if (dataObject is System.Windows.Forms.IDataObject managed)
+      {
+        managed.SetData(format, false, data);
+        return;
+      }
+
       System.Windows.Forms.DataFormats.Format dataFormat = System.Windows.Forms.DataFormats.GetFormat(format);
 
       // Initialize the format structure
@@ -86,59 +94,27 @@ namespace MySQL.Utilities
     {
       FORMATETC formatETC;
       FillFormatETC(format, TYMED.TYMED_HGLOBAL, out formatETC);
-
       STGMEDIUM medium;
       dataObject.GetData(ref formatETC, out medium);
-
-      IStream nativeStream;
       try
       {
-        int hr = Win32.CreateStreamOnHGlobal(medium.unionmember, true, out nativeStream);
-        if (hr != 0)
+        if (medium.tymed != TYMED.TYMED_HGLOBAL || medium.unionmember == IntPtr.Zero)
           return null;
+        ulong size = GlobalSize(medium.unionmember).ToUInt64();
+        if (size < 17 || size > MaxManagedDataBytes)
+          return null;
+        IntPtr pointer = GlobalLock(medium.unionmember);
+        if (pointer == IntPtr.Zero)
+          return null;
+        byte[] bytes = new byte[(int)size];
+        try { Marshal.Copy(pointer, bytes, 0, bytes.Length); }
+        finally { GlobalUnlock(medium.unionmember); }
+        return DecodeManagedData(bytes, format);
       }
       finally
       {
         Win32.ReleaseStgMedium(ref medium);
       }
-
-      // Convert the native stream to a managed stream.
-      System.Runtime.InteropServices.ComTypes.STATSTG statstg;
-      nativeStream.Stat(out statstg, 0);
-      if (statstg.cbSize > int.MaxValue)
-        throw new NotSupportedException();
-      byte[] buf = new byte[statstg.cbSize];
-      nativeStream.Read(buf, (int)statstg.cbSize, IntPtr.Zero);
-      MemoryStream dataStream = new MemoryStream(buf);
-
-      // Check for our stamp
-      int sizeOfGuid = Marshal.SizeOf(typeof(Guid));
-      byte[] guidBytes = new byte[sizeOfGuid];
-      if (dataStream.Length >= sizeOfGuid)
-      {
-        if (sizeOfGuid == dataStream.Read(guidBytes, 0, sizeOfGuid))
-        {
-          Guid guid = new Guid(guidBytes);
-          if (ManagedDataStamp.Equals(guid))
-          {
-            // Stamp matched, so deserialize
-            BinaryFormatter formatter = new BinaryFormatter();
-            Type dataType = (Type)formatter.Deserialize(dataStream);
-            object data2 = formatter.Deserialize(dataStream);
-            if (data2.GetType() == dataType)
-              return data2;
-            else if (data2 is string)
-              return ConvertDataFromString((string)data2, dataType);
-            else
-              return null;
-          }
-        }
-      }
-
-      // Stamp didn't match... attempt to reset the seek pointer
-      if (dataStream.CanSeek)
-        dataStream.Position = 0;
-      return null;
     }
 
     public static void SetManagedData(this IDataObject dataObject, string format, object data)
@@ -148,7 +124,7 @@ namespace MySQL.Utilities
 
       // Serialize/marshal our data into an unmanaged medium.
       STGMEDIUM medium;
-      GetMediumFromObject(data, out medium);
+      GetMediumFromObject(dataObject, format, data, out medium);
       try
       {
         dataObject.SetData(ref formatETC, ref medium, true);
@@ -192,10 +168,6 @@ namespace MySQL.Utilities
       if (IsFormatEqual(format, System.Windows.Forms.DataFormats.EnhancedMetafile) || data is System.Drawing.Imaging.Metafile)
         return TYMED.TYMED_NULL;
 
-      if (IsFormatEqual(format, System.Windows.Forms.DataFormats.Serializable) || (data is System.Runtime.Serialization.ISerializable)
-          || ((data != null) && data.GetType().IsSerializable))
-        return TYMED.TYMED_HGLOBAL;
-
       return TYMED.TYMED_NULL;
     }
 
@@ -208,70 +180,127 @@ namespace MySQL.Utilities
       formatETC.tymed = tymed;
     }
 
-    private static readonly Guid ManagedDataStamp = new Guid("D98D9FD6-FA46-4716-A769-F3451DFBE4B4");
-
-    private static TypeConverter GetTypeConverterForType(Type dataType)
+    // A new stamp deliberately rejects old BinaryFormatter clipboard payloads.
+    private static readonly Guid ManagedDataStamp = new Guid("2D675D88-7E3D-45C0-9DA9-058BF37C614A");
+    private const int MaxManagedDataBytes = 16 * 1024 * 1024;
+    private static readonly object referenceLock = new object();
+    private sealed class LocalReference
     {
-      TypeConverterAttribute[] typeConverterAttrs = (TypeConverterAttribute[])dataType.GetCustomAttributes(typeof(TypeConverterAttribute), true);
-      if (typeConverterAttrs.Length > 0)
-      {
-        Type convType = Type.GetType(typeConverterAttrs[0].ConverterTypeName);
-        return (TypeConverter)Activator.CreateInstance(convType);
-      }
+      internal string Format;
+      internal WeakReference<object> Value;
+    }
+    private static readonly Dictionary<Guid, LocalReference> references = new Dictionary<Guid, LocalReference>();
+    private static readonly ConditionalWeakTable<IDataObject, Dictionary<string, object>> referenceOwners =
+      new ConditionalWeakTable<IDataObject, Dictionary<string, object>>();
 
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern IntPtr GlobalAlloc(uint flags, UIntPtr bytes);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern IntPtr GlobalLock(IntPtr memory);
+    [DllImport("kernel32.dll")]
+    private static extern bool GlobalUnlock(IntPtr memory);
+    [DllImport("kernel32.dll")]
+    private static extern UIntPtr GlobalSize(IntPtr memory);
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr GlobalFree(IntPtr memory);
+
+    private static byte[] EncodeManagedData(IDataObject owner, string format, object data)
+    {
+      using (MemoryStream stream = new MemoryStream())
+      using (BinaryWriter writer = new BinaryWriter(stream, Encoding.UTF8, true))
+      {
+        writer.Write(ManagedDataStamp.ToByteArray());
+        if (data is string text)
+        {
+          byte[] bytes = Encoding.UTF8.GetBytes(text);
+          writer.Write((byte)1);
+          writer.Write(bytes.Length);
+          writer.Write(bytes);
+        }
+        else if (data is byte[] bytes)
+        {
+          writer.Write((byte)2);
+          writer.Write(bytes.Length);
+          writer.Write(bytes);
+        }
+        else
+        {
+          // Native pointers and C++ DataWrapper instances are meaningful only in this process.
+          // Transfer an unpredictable reference token, never a CLR type name or a pointer value.
+          Guid token = Guid.NewGuid();
+          lock (referenceLock)
+          {
+            List<Guid> expired = new List<Guid>();
+            foreach (var entry in references)
+              if (!entry.Value.Value.TryGetTarget(out _)) expired.Add(entry.Key);
+            foreach (Guid entry in expired) references.Remove(entry);
+            references[token] = new LocalReference { Format = format, Value = new WeakReference<object>(data) };
+            referenceOwners.GetOrCreateValue(owner)[format] = data;
+          }
+          writer.Write((byte)3);
+          writer.Write(token.ToByteArray());
+        }
+        if (stream.Length > MaxManagedDataBytes)
+          throw new NotSupportedException("Drag data exceeds the size limit.");
+        return stream.ToArray();
+      }
+    }
+
+    private static object DecodeManagedData(byte[] bytes, string format)
+    {
+      try
+      {
+        using (MemoryStream stream = new MemoryStream(bytes, false))
+        using (BinaryReader reader = new BinaryReader(stream, new UTF8Encoding(false, true)))
+        {
+          if (new Guid(reader.ReadBytes(16)) != ManagedDataStamp)
+            return null;
+          byte kind = reader.ReadByte();
+          if (kind == 1 || kind == 2)
+          {
+            int length = reader.ReadInt32();
+            if (length < 0 || length > stream.Length - stream.Position)
+              return null;
+            byte[] value = reader.ReadBytes(length);
+            return kind == 1 ? (object)new UTF8Encoding(false, true).GetString(value) : value;
+          }
+          if (kind != 3 || stream.Length - stream.Position < 16)
+            return null;
+          Guid token = new Guid(reader.ReadBytes(16));
+          lock (referenceLock)
+          {
+            if (references.TryGetValue(token, out var reference) && reference.Format == format && reference.Value.TryGetTarget(out object value))
+              return value;
+          }
+        }
+      }
+      catch (Exception exception) when (exception is EndOfStreamException || exception is ArgumentException)
+      {
+        // Unrecognized, truncated and foreign data never creates objects or loads assemblies.
+      }
       return null;
     }
 
-    private static object ConvertDataFromString(string data, Type dataType)
+    private static void GetMediumFromObject(IDataObject owner, string format, object data, out STGMEDIUM medium)
     {
-      TypeConverter conv = GetTypeConverterForType(dataType);
-      if (conv != null && conv.CanConvertFrom(typeof(string)))
-        return conv.ConvertFromInvariantString(data);
-
-      throw new NotSupportedException("Cannot convert data");
-    }
-
-    private static object GetAsSerializable(object obj)
-    {
-      if (obj.GetType().IsSerializable)
-        return obj;
-
-      // Attempt type conversion to a string, but only if we know it can be converted back
-      TypeConverter conv = GetTypeConverterForType(obj.GetType());
-      if (conv != null && conv.CanConvertTo(typeof(string)) && conv.CanConvertFrom(typeof(string)))
-        return conv.ConvertToInvariantString(obj);
-
-      throw new NotSupportedException("Cannot serialize the object");
-    }
-
-    private static void GetMediumFromObject(object data, out STGMEDIUM medium)
-    {
-      // We'll serialize to a managed stream temporarily.
-      MemoryStream stream = new MemoryStream();
-
-      // Use a custom identifier to mark our data.
-      stream.Write(ManagedDataStamp.ToByteArray(), 0, Marshal.SizeOf(typeof(Guid)));
-
-      BinaryFormatter formatter = new BinaryFormatter();
-      formatter.Serialize(stream, data.GetType());
-      formatter.Serialize(stream, GetAsSerializable(data));
-
-      // Now copy to an HGLOBAL
-      byte[] bytes = stream.GetBuffer();
-      IntPtr p = Marshal.AllocHGlobal(bytes.Length);
+      byte[] bytes = EncodeManagedData(owner, format, data);
+      IntPtr memory = GlobalAlloc(0x0002, (UIntPtr)bytes.Length); // GMEM_MOVEABLE required by OLE.
+      if (memory == IntPtr.Zero)
+        throw new OutOfMemoryException();
       try
       {
-        Marshal.Copy(bytes, 0, p, bytes.Length);
+        IntPtr pointer = GlobalLock(memory);
+        if (pointer == IntPtr.Zero)
+          throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+        try { Marshal.Copy(bytes, 0, pointer, bytes.Length); }
+        finally { GlobalUnlock(memory); }
       }
       catch
       {
-        Marshal.FreeHGlobal(p);
+        GlobalFree(memory);
         throw;
       }
-
-      medium.unionmember = p;
-      medium.tymed = TYMED.TYMED_HGLOBAL;
-      medium.pUnkForRelease = null;
+      medium = new STGMEDIUM { unionmember = memory, tymed = TYMED.TYMED_HGLOBAL };
     }
 
   }
@@ -285,8 +314,103 @@ namespace MySQL.Utilities
   /// setting unknown data formats (needed in drag/drop operations).
   /// </summary>
   [ComVisible(true)]
-  public class DataObject : IDataObject, IDisposable
+  public class DataObject : IDataObject, System.Windows.Forms.ITypedDataObject, IDisposable
   {
+    // Managed references stay in-process; this is also used by WinForms' OLE object unwrapping.
+    private readonly System.Windows.Forms.DataObject managedData = new System.Windows.Forms.DataObject();
+
+    public object GetData(string format, bool autoConvert)
+    {
+      if (managedData.GetDataPresent(format, autoConvert))
+        return managedData.GetData(format, autoConvert);
+      return GetNativeDataObject(format)?.GetData(format, autoConvert);
+    }
+
+    private System.Windows.Forms.DataObject GetNativeDataObject(string format)
+    {
+      FORMATETC nativeFormat = new FORMATETC { cfFormat = (short)System.Windows.Forms.DataFormats.GetFormat(format).Id,
+        dwAspect = DVASPECT.DVASPECT_CONTENT, lindex = -1, tymed = TYMED.TYMED_HGLOBAL | TYMED.TYMED_GDI | TYMED.TYMED_ENHMF };
+      if (QueryGetData(ref nativeFormat) != Win32.S_OK)
+        return null;
+      STGMEDIUM medium;
+      GetData(ref nativeFormat, out medium);
+      var converted = new System.Windows.Forms.DataObject();
+      try { ((IDataObject)converted).SetData(ref nativeFormat, ref medium, false); }
+      finally { Win32.ReleaseStgMedium(ref medium); }
+      return converted;
+    }
+
+    public bool TryGetData<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] T>(out T data)
+    {
+      return TryGetData(typeof(T).FullName, true, out data);
+    }
+    public bool TryGetData<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] T>(string format, out T data)
+    {
+      return TryGetData(format, true, out data);
+    }
+    public bool TryGetData<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] T>(string format, bool autoConvert, out T data)
+    {
+      if (managedData.GetDataPresent(format, autoConvert))
+        return managedData.TryGetData(format, autoConvert, out data);
+      var converted = GetNativeDataObject(format);
+      data = default(T);
+      return converted != null && converted.TryGetData(format, autoConvert, out data);
+    }
+    public bool TryGetData<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] T>(string format,
+      Func<TypeName, Type> resolver, bool autoConvert, out T data)
+    {
+      ArgumentNullException.ThrowIfNull(resolver);
+      if (managedData.GetDataPresent(format, autoConvert))
+        return managedData.TryGetData(format, resolver, autoConvert, out data);
+      var converted = GetNativeDataObject(format);
+      data = default(T);
+      return converted != null && converted.TryGetData(format, resolver, autoConvert, out data);
+    }
+
+    public object GetData(string format) { return GetData(format, true); }
+    public object GetData(Type format) { return GetData(format.FullName); }
+    public bool GetDataPresent(string format, bool autoConvert)
+    {
+      if (managedData.GetDataPresent(format, autoConvert)) return true;
+      FORMATETC nativeFormat = new FORMATETC { cfFormat = (short)System.Windows.Forms.DataFormats.GetFormat(format).Id,
+        dwAspect = DVASPECT.DVASPECT_CONTENT, lindex = -1, tymed = TYMED.TYMED_HGLOBAL | TYMED.TYMED_GDI | TYMED.TYMED_ENHMF };
+      return QueryGetData(ref nativeFormat) == Win32.S_OK;
+    }
+    public bool GetDataPresent(string format) { return GetDataPresent(format, true); }
+    public bool GetDataPresent(Type format) { return GetDataPresent(format.FullName); }
+    public string[] GetFormats(bool autoConvert)
+    {
+      HashSet<string> formats = new HashSet<string>(managedData.GetFormats(autoConvert));
+      foreach (var entry in storage)
+        formats.Add(System.Windows.Forms.DataFormats.GetFormat((ushort)entry.Key.cfFormat).Name);
+      string[] result = new string[formats.Count];
+      formats.CopyTo(result);
+      return result;
+    }
+    public string[] GetFormats() { return GetFormats(true); }
+    public void SetData(string format, bool autoConvert, object data)
+    {
+      managedData.SetData(format, autoConvert, data);
+      // Native formats use the standard conversion, while object data is exposed through a
+      // process-local token for COM consumers and directly through IDataObject for WinForms.
+      if (data is string || data is Stream || data is System.Drawing.Image || data is string[])
+      {
+        var converted = new System.Windows.Forms.DataObject();
+        converted.SetData(format, autoConvert, data);
+        FORMATETC nativeFormat = new FORMATETC { cfFormat = (short)System.Windows.Forms.DataFormats.GetFormat(format).Id,
+          dwAspect = DVASPECT.DVASPECT_CONTENT, lindex = -1, tymed = TYMED.TYMED_HGLOBAL | TYMED.TYMED_GDI | TYMED.TYMED_ENHMF };
+        STGMEDIUM medium;
+        ((IDataObject)converted).GetData(ref nativeFormat, out medium);
+        try { SetData(ref nativeFormat, ref medium, true); }
+        catch { Win32.ReleaseStgMedium(ref medium); throw; }
+      }
+      else
+        WBIDataObjectExtensions.SetManagedData(this, format, data);
+    }
+    public void SetData(string format, object data) { SetData(format, true, data); }
+    public void SetData(Type format, object data) { SetData(format.FullName, true, data); }
+    public void SetData(object data) { SetData(data.GetType(), data); }
+
     // Internal storage.
     private IList<KeyValuePair<FORMATETC, STGMEDIUM>> storage;
 
@@ -530,6 +654,8 @@ namespace MySQL.Utilities
         if ((pair.Key.tymed & formatIn.tymed) > 0
             && pair.Key.dwAspect == formatIn.dwAspect && pair.Key.cfFormat == formatIn.cfFormat)
         {
+          STGMEDIUM previous = pair.Value;
+          Win32.ReleaseStgMedium(ref previous);
           storage.Remove(pair);
           break;
         }

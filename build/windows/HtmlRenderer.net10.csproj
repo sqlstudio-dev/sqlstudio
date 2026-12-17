@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>HtmlRenderer</AssemblyName>
+    <RootNamespace>HtmlRenderer</RootNamespace>
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <Deterministic>false</Deterministic>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- Preserve the pinned third-party control's existing designer API. -->
+    <NoWarn>$(NoWarn);1591;WFO1000</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(HtmlRendererSource)\**\*.cs" Exclude="$(HtmlRendererSource)\bin\**;$(HtmlRendererSource)\obj\**;$(HtmlRendererSource)\Properties\Resources.Designer.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)HtmlRenderer.Resources.cs" />
+    <EmbeddedResource Include="$(HtmlRendererSource)\Images\errorimage.png" LogicalName="HtmlRenderer.errorimage.png" />
+    <EmbeddedResource Include="$(HtmlRendererSource)\Images\loadimage.png" LogicalName="HtmlRenderer.loadimage.png" />
+  </ItemGroup>
+  <Target Name="ValidateSource" BeforeTargets="PrepareForBuild">
+    <Error Condition="'$(HtmlRendererSource)' == '' or !Exists('$(HtmlRendererSource)\HtmlRenderer.csproj')" Text="Set HtmlRendererSource to the HTML Renderer 1.4.14.0 Source/HtmlRenderer directory." />
+  </Target>
+</Project>

@@ -48,6 +48,7 @@ namespace MySQL.GUI.SqlStudio
     }
 
 
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public MySQL.Grt.TreeModelWrapper GrtTreeModel
     {
       get { return _grtTree; }
@@ -80,6 +81,7 @@ namespace MySQL.GUI.SqlStudio
     }
 
 
+    [System.ComponentModel.DefaultValue(0)]
     public int ValueColumn
     {
       get { return _valueColumn; }
@@ -87,6 +89,7 @@ namespace MySQL.GUI.SqlStudio
     }
 
 
+    [System.ComponentModel.DefaultValue(0)]
     public int IsReadonlyColumn
     {
       get { return _isReadonlyColumn; }
@@ -94,6 +97,7 @@ namespace MySQL.GUI.SqlStudio
     }
 
 
+    [System.ComponentModel.DefaultValue(0)]
     public int EditMethodColumn
     {
       get { return _editMethodColumn; }

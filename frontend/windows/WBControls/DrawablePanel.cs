@@ -41,6 +41,7 @@ namespace MySQL.Controls
       DoubleBuffered = true;
     }
 
+    [System.ComponentModel.DefaultValue(false)]
     public bool CustomBackground
     {
       get { return customBackground; }

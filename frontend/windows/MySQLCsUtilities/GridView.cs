@@ -191,6 +191,7 @@ namespace MySQL.Controls
       }
     }
 
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public GridModelWrapper Model { get; set; }
 
     public void ProcessModelChange()
@@ -308,6 +309,7 @@ namespace MySQL.Controls
 
     #region Properties
 
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Visible)]
     public bool AllowAutoResizeColumns
     {
       get { return allowAutoResizeColumns; }
@@ -315,6 +317,7 @@ namespace MySQL.Controls
     }
 
 
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Visible)]
     public bool WrapMode
     {
       get { return wrapMode; }
@@ -331,6 +334,7 @@ namespace MySQL.Controls
       }
     }
 
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public bool AutoScroll
     {
       get { return autoScroll; }

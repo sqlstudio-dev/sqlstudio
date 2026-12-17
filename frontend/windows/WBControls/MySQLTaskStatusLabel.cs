@@ -68,6 +68,7 @@ namespace MySQL.Utilities
 
     [Bindable(true), Category("Behavior"),
     Description("The state of the task.")]
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Visible)]
     public MySQLTaskStatusLabelState TaskState
     {
       get { return taskState; }

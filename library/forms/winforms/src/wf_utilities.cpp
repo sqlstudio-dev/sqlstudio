@@ -59,7 +59,7 @@ static void apply_dark_caption(System::Windows::Forms::Form ^ form) {
     return;
 
   BOOL enabled = TRUE;
-  HWND window = static_cast<HWND>(form->Handle.ToPointer());
+  ::HWND window = static_cast<::HWND>(form->Handle.ToPointer());
   // Windows 10 20H1+ uses 20; older builds use 19.
   if (FAILED(DwmSetWindowAttribute(window, 20, &enabled, sizeof(enabled))))
     DwmSetWindowAttribute(window, 19, &enabled, sizeof(enabled));
@@ -759,7 +759,7 @@ void UtilitiesWrapper::set_clipboard_text(const std::string &content) {
         String ^ msg = e->Message + Environment::NewLine + Environment::NewLine;
         msg += "Caused by:" + Environment::NewLine;
 
-        HWND window = GetOpenClipboardWindow();
+        ::HWND window = GetOpenClipboardWindow();
         TCHAR window_text[501];
         GetWindowText(window, window_text, 500);
         String ^ converted_text = gcnew String(window_text);
@@ -845,7 +845,9 @@ void UtilitiesWrapper::open_url(const std::string &url) {
   try {
     logDebug("Opening the URL: %s\n", url.c_str());
 
-    System::Diagnostics::Process::Start(CppStringToNative(url));
+    auto startInfo = gcnew System::Diagnostics::ProcessStartInfo(CppStringToNative(url));
+    startInfo->UseShellExecute = true;
+    System::Diagnostics::Process::Start(startInfo);
   } catch (Exception ^ e) {
     String ^ message = e->Message->ToString();
     logDebug("Error opening the url: %s\n", NativeToCppString(message).c_str());

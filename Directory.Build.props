@@ -1,0 +1,27 @@
+<Project>
+  <!-- The two designer projects share directories with their runtime projects.
+       Keep NuGet assets and generated SDK files separate for every project. -->
+  <PropertyGroup Condition="'$(MSBuildProjectExtension)' == '.csproj' and '$(MSBuildProjectName)' != 'MySQLCA'">
+    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)obj\managed\$(MSBuildProjectName)\</BaseIntermediateOutputPath>
+    <!-- A persistent compiler can retain metadata mappings for mixed-mode
+         DLLs and prevent the native linker from replacing them on Windows. -->
+    <UseSharedCompilation>false</UseSharedCompilation>
+    <!-- Preserve the checked-in product/version attributes; let the SDK emit
+         platform annotations required by its Windows compatibility analyzers. -->
+    <GenerateAssemblyCompanyAttribute>false</GenerateAssemblyCompanyAttribute>
+    <GenerateAssemblyConfigurationAttribute>false</GenerateAssemblyConfigurationAttribute>
+    <GenerateAssemblyCopyrightAttribute>false</GenerateAssemblyCopyrightAttribute>
+    <GenerateAssemblyDescriptionAttribute>false</GenerateAssemblyDescriptionAttribute>
+    <GenerateAssemblyFileVersionAttribute>false</GenerateAssemblyFileVersionAttribute>
+    <GenerateAssemblyInformationalVersionAttribute>false</GenerateAssemblyInformationalVersionAttribute>
+    <GenerateAssemblyTrademarkAttribute>false</GenerateAssemblyTrademarkAttribute>
+    <GenerateAssemblyProductAttribute>false</GenerateAssemblyProductAttribute>
+    <GenerateAssemblyTitleAttribute>false</GenerateAssemblyTitleAttribute>
+    <GenerateAssemblyVersionAttribute>false</GenerateAssemblyVersionAttribute>
+  </PropertyGroup>
+  <Target Name="ValidateCppCliToolsetVersion" BeforeTargets="PrepareForBuild"
+          Condition="'$(MSBuildProjectExtension)' == '.vcxproj' and '$(CLRSupport)' == 'NetCore' and '$(PlatformToolset)' == 'v145' and '$(DesignTimeBuild)' != 'true'">
+    <Error Condition="'$(VCToolsVersion)' != '' and $([MSBuild]::VersionLessThan('$(VCToolsVersion)', '14.52'))"
+           Text="C++/CLI with v145 requires MSVC 14.52 or later. Update Visual Studio 2026 and its MSVC build tools." />
+  </Target>
+</Project>

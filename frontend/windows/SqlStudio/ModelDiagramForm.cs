@@ -293,12 +293,14 @@ namespace MySQL.GUI.SqlStudio
       get { return (BaseWindowsCanvasView)canvasViewer.Canvas; }
     }
 
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public double Zoom
     {
       get { return formBE.get_zoom(); }
       set { formBE.set_zoom(value); }
     }
 
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public bool ShuttingDown { get; set; }
 
     #endregion

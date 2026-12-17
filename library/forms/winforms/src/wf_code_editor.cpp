@@ -67,7 +67,7 @@ sptr_t ScintillaControl::direct_call(unsigned int message, uptr_t wParam, sptr_t
   if (destroying || Disposing || IsDisposed)
     return -1;
 
-  HWND handle = (HWND)Handle.ToPointer();
+  ::HWND handle = (::HWND)Handle.ToPointer();
   if (handle == 0)
     return -1;
 
@@ -276,7 +276,7 @@ void ScintillaControl::WndProc(System::Windows::Forms::Message % m) {
 
         POINT point;
         DragQueryPoint(hdrop, &point);
-        ScreenToClient((HWND)Handle.ToPointer(), &point);
+        ScreenToClient((::HWND)Handle.ToPointer(), &point);
         file_drop_target->files_dropped(backend, base::Point(point.x, point.y), mforms::DragOperationCopy, file_names);
       }
       break;
@@ -382,7 +382,7 @@ void CodeEditorWrapper::show_find_panel(mforms::CodeEditor *backend, bool show) 
 void CodeEditorWrapper::register_file_drop(mforms::DropDelegate *target) {
   ScintillaControl ^ editor = CodeEditorWrapper::GetManagedObject<ScintillaControl>();
   editor->SetDropTarget(target);
-  DragAcceptFiles((HWND)editor->Handle.ToPointer(), true);
+  DragAcceptFiles((::HWND)editor->Handle.ToPointer(), true);
 }
 
 //--------------------------------------------------------------------------------------------------

@@ -45,7 +45,7 @@ param(
     [ValidateSet("latest", "2026", "2022")]
     [string]$VisualStudio = "latest",
     [string]$VsInstallPath,
-    # MSVC toolset for every library; "auto" takes the newest one installed.
+    # MSVC toolset for every library; "auto" matches compile.ps1's v145 default.
     # The application has to be built with the same or a newer toolset.
     [ValidateSet("auto", "v143", "v145")]
     [string]$PlatformToolset = "auto"
@@ -435,7 +435,11 @@ function Get-ExtractPath([pscustomobject]$Dependency) {
 function Get-StampPath([pscustomobject]$Dependency) {
     # Old ANTLR bundles used /MT[d]. Rebuild them once with the shared CRT;
     # STL objects allocated in ANTLR are also destroyed by the application.
-    $recipeSuffix = if ($Dependency.Type -eq "antlr4") { ".shared-crt" } else { "" }
+    $recipeSuffix = switch ($Dependency.Type) {
+        "antlr4" { ".shared-crt" }
+        "htmlrenderer" { ".net10" }
+        default { "" }
+    }
     return Join-Path $script:StampRoot ((Get-DependencySlug $Dependency) + $recipeSuffix + ".done")
 }
 
@@ -763,32 +767,16 @@ function Resolve-CMakeGenerator([string]$ResolvedVsPath) {
 }
 
 function Resolve-VsPlatformToolset([string]$ResolvedVsPath) {
-    $auxiliaryBuildDir = Join-Path $ResolvedVsPath "VC\Auxiliary\Build"
-    if (Test-Path -LiteralPath $auxiliaryBuildDir -PathType Container) {
-        $toolsetCandidates = @(
-            Get-ChildItem -LiteralPath $auxiliaryBuildDir -File -Filter "Microsoft.VCToolsVersion.v*.default.props" -ErrorAction SilentlyContinue |
-                ForEach-Object {
-                    if ($_.Name -match '^Microsoft\.VCToolsVersion\.(v\d+)\.default\.props$') {
-                        [pscustomobject]@{
-                            Name = $Matches[1]
-                            Number = [int]($Matches[1].Substring(1))
-                        }
-                    }
-                } |
-                Where-Object { $null -ne $_ } |
-                Sort-Object Number -Descending
-        )
-
-        if ($toolsetCandidates.Count -gt 0) {
-            return $toolsetCandidates[0].Name
+    # Keep the dependency bundle and application on the same default toolset.
+    $versionFile = Join-Path $ResolvedVsPath 'VC\Auxiliary\Build\Microsoft.VCToolsVersion.v145.default.txt'
+    if (Test-Path -LiteralPath $versionFile -PathType Leaf) {
+        $version = (Get-Content -LiteralPath $versionFile -TotalCount 1).Trim()
+        if ([version]$version -ge [version]'14.52') {
+            return "v145"
         }
     }
+    throw "MSVC v145 14.52 or later is required by default to match the application. Update Visual Studio 2026, or explicitly select -PlatformToolset v143 for an older-toolset build."
 
-    if ($ResolvedVsPath -match "\\Microsoft Visual Studio\\18\\") {
-        return "v145"
-    }
-
-    return "v143"
 }
 
 function Enter-VsBuildEnvironment {
@@ -809,7 +797,11 @@ function Enter-VsBuildEnvironment {
     $vcVarsArgs = "x64"
     $toolsVersionFile = Join-Path $vsPath ("VC\Auxiliary\Build\Microsoft.VCToolsVersion.{0}.default.txt" -f $script:ResolvedToolset)
     if (Test-Path -LiteralPath $toolsVersionFile -PathType Leaf) {
-        $vcVarsArgs += " -vcvars_ver=" + (Get-Content -LiteralPath $toolsVersionFile -TotalCount 1).Trim()
+        $toolsVersion = (Get-Content -LiteralPath $toolsVersionFile -TotalCount 1).Trim()
+        if ($script:ResolvedToolset -eq 'v145' -and [version]$toolsVersion -lt [version]'14.52') {
+            throw "C++/CLI with v145 requires MSVC 14.52 or later. Update Visual Studio 2026 and its MSVC build tools."
+        }
+        $vcVarsArgs += " -vcvars_ver=" + $toolsVersion
     }
     elseif ($PlatformToolset -ne "auto") {
         throw "The $PlatformToolset toolset is not installed under $vsPath"
@@ -823,6 +815,9 @@ function Enter-VsBuildEnvironment {
                 $parts = $_ -split "=", 2
                 [Environment]::SetEnvironmentVariable($parts[0], $parts[1], "Process")
             }
+        }
+        if ($LASTEXITCODE -ne 0) {
+            throw "Loading the selected Visual Studio compiler environment failed."
         }
     }
     finally {
@@ -2467,9 +2462,10 @@ function Build-HtmlRenderer {
     $sourcePath = Get-SourceTree $Dependency
     if ($DownloadOnly) { return }
 
-    $projectFile = Join-Path $sourcePath "Source\HtmlRenderer\HtmlRenderer.csproj"
-    if (-not (Test-Path -LiteralPath $projectFile -PathType Leaf)) {
-        throw "HTML Renderer project file was not found: $projectFile"
+    $rendererSource = Join-Path $sourcePath "Source\HtmlRenderer"
+    $projectFile = Join-Path $script:ScriptDir "HtmlRenderer.net10.csproj"
+    if (-not (Test-Path -LiteralPath (Join-Path $rendererSource 'HtmlRenderer.csproj') -PathType Leaf)) {
+        throw "HTML Renderer source directory was not found: $rendererSource"
     }
 
     $msbuildExe = Get-Command "MSBuild.exe" -ErrorAction SilentlyContinue
@@ -2484,24 +2480,25 @@ function Build-HtmlRenderer {
         }
     }
 
-    Invoke-LoggedCommand -Label "htmlrenderer build release" -FilePath $msbuildPath -WorkingDirectory $sourcePath -Arguments @(
-        $projectFile,
-        "/p:Configuration=Release",
-        "/p:Platform=AnyCPU",
-        "/p:TargetFrameworkVersion=v4.8",
-        "/t:Rebuild"
-    ) | Out-Null
+    # Compile the pinned source against modern WinForms with its original
+    # public API/assembly name. Leave the upstream Framework project untouched.
+    foreach ($configuration in @('Release', 'Debug')) {
+        $rendererBuild = Join-Path $script:BuildRoot "html-renderer\net10\$configuration"
+        Invoke-LoggedCommand -Label "htmlrenderer .NET 10 build $configuration" -FilePath $msbuildPath -WorkingDirectory $sourcePath -Arguments @(
+            $projectFile,
+            "/restore",
+            "/t:Build",
+            "/p:Configuration=$configuration",
+            "/p:HtmlRendererSource=$rendererSource",
+            "/p:BaseIntermediateOutputPath=$rendererBuild\obj\",
+            "/p:OutputPath=$rendererBuild\bin\",
+            "/p:AppendTargetFrameworkToOutputPath=false",
+            "/p:AppendRuntimeIdentifierToOutputPath=false"
+        ) | Out-Null
+    }
 
-    Invoke-LoggedCommand -Label "htmlrenderer build debug" -FilePath $msbuildPath -WorkingDirectory $sourcePath -Arguments @(
-        $projectFile,
-        "/p:Configuration=Debug",
-        "/p:Platform=AnyCPU",
-        "/p:TargetFrameworkVersion=v4.8",
-        "/t:Rebuild"
-    ) | Out-Null
-
-    $releaseOutput = Join-Path $sourcePath "Source\HtmlRenderer\bin\ReleaseNet20"
-    $debugOutput = Join-Path $sourcePath "Source\HtmlRenderer\bin\DebugNet20"
+    $releaseOutput = Join-Path $script:BuildRoot "html-renderer\net10\Release\bin"
+    $debugOutput = Join-Path $script:BuildRoot "html-renderer\net10\Debug\bin"
     if (-not (Test-Path -LiteralPath $releaseOutput -PathType Container)) {
         throw "HTML Renderer release output directory was not produced: $releaseOutput"
     }

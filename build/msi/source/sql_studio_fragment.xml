@@ -65,7 +65,8 @@
 
               <Component DiskId="1" Guid="47641656-8430-4722-B558-DAE76CA7C0CA" Id="SqlStudio.exe" Location="either">
                 <File Id="file1056" KeyPath="yes" Name="SqlStudio.exe" />
-                <File Id="SqlStudio.exe.config" Name="SqlStudio.exe.config" />
+                <File Id="SqlStudio.runtimeconfig.json" Name="SqlStudio.runtimeconfig.json" />
+                <File Id="SqlStudio.deps.json" Name="SqlStudio.deps.json" />
                 <File Id="SqlStudioDoc.ico" Name="SqlStudioDoc.ico" />
 
                 <RegistryValue Action="write" Id="Reg.Extn.MWB" Key=".mwb" Root="HKCR" Type="string" Value="MWBfile" />
@@ -100,7 +101,8 @@
       <ComponentGroup Id="Payload" Directory="INSTALLDIR">
         <Files Include="$(var.PayloadDirectory)\**">
           <Exclude Files="$(var.PayloadDirectory)\SqlStudio.exe" />
-          <Exclude Files="$(var.PayloadDirectory)\SqlStudio.exe.config" />
+          <Exclude Files="$(var.PayloadDirectory)\SqlStudio.runtimeconfig.json" />
+          <Exclude Files="$(var.PayloadDirectory)\SqlStudio.deps.json" />
           <Exclude Files="$(var.PayloadDirectory)\SqlStudioDoc.ico" />
           <Exclude Files="$(var.PayloadDirectory)\README*.md" />
           <Exclude Files="$(var.PayloadDirectory)\License*.txt" />

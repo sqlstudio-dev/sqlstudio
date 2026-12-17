@@ -54,6 +54,7 @@ namespace MySQL.GUI.SqlStudio.Plugins
       Wizard = wizard;
     }
 
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public WizardPlugin Wizard
     {
       get { return wizard; }

@@ -42,6 +42,7 @@ namespace Aga.Controls.Tree
 		#region Properties
 
         private TreeColumnCollection _owner;
+		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
 		internal TreeColumnCollection Owner
 		{
 			get { return _owner; }
@@ -61,7 +62,7 @@ namespace Aga.Controls.Tree
 		}
 
 		private string _header;
-		[Localizable(true)]
+		[Localizable(true), DefaultValue("")]
 		public string Header
 		{
 			get { return _header; }
@@ -73,7 +74,7 @@ namespace Aga.Controls.Tree
 		}
 
 		private string _tooltipText;
-		[Localizable(true)]
+		[Localizable(true), DefaultValue(null)]
 		public string TooltipText
 		{
 			get { return _tooltipText; }
@@ -170,6 +171,7 @@ namespace Aga.Controls.Tree
         }
 
 		private SortOrder _sort_order = SortOrder.None;
+		[DefaultValue(SortOrder.None)]
 		public SortOrder SortOrder
 		{
 			get { return _sort_order; }

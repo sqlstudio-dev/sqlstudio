@@ -28,6 +28,7 @@ using System.Windows.Forms;
 using System.Drawing;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using MySQL.SqlStudio;
 using MySQL.Controls;
 
@@ -91,9 +92,11 @@ namespace MySQL.Utilities
 
     #region Properties
 
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public IFindPanel Backend { get; set; }
 
     private bool showReplace = true;
+    [DefaultValue(true)]
     public bool ShowReplace
     {
       get { return showReplace; }

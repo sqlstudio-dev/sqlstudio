@@ -639,12 +639,10 @@ void ViewWrapper::show(mforms::View *backend, bool show) {
   if (!control->IsHandleCreated)
     control->Handle;
 
-  // Use reflection to get the true visible keyState. The Visible property returns the value for the
-  // control itself as well as all its parents.
-  bool visible =
-    (bool)Control::typeid
-      ->GetMethod("GetState", System::Reflection::BindingFlags::Instance | System::Reflection::BindingFlags::NonPublic)
-      ->Invoke(control, gcnew array<Object ^>{2});
+  // Visible includes the parents' visibility. Its public property descriptor reports whether the
+  // control's own value differs from the default (true), including while an ancestor is hidden.
+  bool visible = !System::ComponentModel::TypeDescriptor::GetProperties(Control::typeid)["Visible"]
+                    ->ShouldSerializeValue(control);
   if (show != visible && backend->get_parent() != NULL) {
     if (wrapper->layoutSuspended)
       backend->get_parent()->set_layout_dirty(true);

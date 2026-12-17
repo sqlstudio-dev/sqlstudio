@@ -121,6 +121,7 @@ namespace MySQL.Utilities
 
 
     [Category("Behavior")]
+    [DefaultValue(800)]
     public int ChangeDelayTime
     {
       get { return changeTimer.Interval; }
@@ -128,6 +129,7 @@ namespace MySQL.Utilities
     }
 
     [Category("Behavior")]
+    [DefaultValue(false)]
     public bool FireTextWasChangedWithEmptyString
     {
       get { return fireTextWasChangedWithEmptyString; }
@@ -136,6 +138,7 @@ namespace MySQL.Utilities
 
     [Category("Behavior")]
     [Browsable(false)]
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public bool InitializingControl
     {
       get { return initializingControl; }

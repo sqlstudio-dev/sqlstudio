@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Copyright (c) 2026 dev4fun. All rights reserved.
  * Copyright (c) 2010, 2019, Oracle and/or its affiliates. All rights reserved.
 
@@ -26,152 +26,140 @@
 
 using System;
 using System.Diagnostics;
-using System.Runtime.Remoting;
-using System.Runtime.Remoting.Channels;
-using System.Runtime.Remoting.Channels.Ipc;
+using System.IO;
+using System.IO.Pipes;
+using System.Security.Cryptography;
+using System.Security.Principal;
+using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace MySQL.SqlStudio
 {
-  /// <summary>
-  /// Application Instance Manager
-  /// </summary>
+  /// <summary>Forwards subsequent launches to the application in this user's Windows session.</summary>
   public static class ApplicationInstanceManager
   {
-    /// <summary>
-    /// Creates the single instance.
-    /// </summary>
-    /// <param name="name">The name.</param>
-    /// <param name="callback">The callback.</param>
-    /// <returns></returns>
-    public static bool CreateSingleInstance(string name, String[] args, 
+    private static Mutex instanceMutex;
+    private static readonly CancellationTokenSource shutdown = new CancellationTokenSource();
+    private const int ConnectionTimeoutMilliseconds = 5000;
+
+    public static bool CreateSingleInstance(string name, string[] args,
       EventHandler<InstanceCallbackEventArgs> callback)
     {
-      Logger.LogDebug("SqlStudio", 1, "Creating single instance setup\n");
+      ArgumentNullException.ThrowIfNull(name);
+      ArgumentNullException.ThrowIfNull(args);
+      ArgumentNullException.ThrowIfNull(callback);
 
-      EventWaitHandle eventWaitHandle = null;
-      string eventName = String.Format("{0}.{1}.{2}", Environment.MachineName, Environment.UserName, name);
-
-      InstanceProxy.IsFirstInstance = false;
-      InstanceProxy.CommandLineArgs = args;
-
-      try
+      // Local scopes the lifetime marker to this terminal session. The SID also distinguishes
+      // accounts with identical display names; pipe names include the session explicitly.
+      string identity = name + "|" + WindowsIdentity.GetCurrent().User.Value + "|" +
+        Process.GetCurrentProcess().SessionId;
+      string suffix;
+      using (SHA256 hash = SHA256.Create())
+        suffix = Convert.ToHexString(hash.ComputeHash(Encoding.UTF8.GetBytes(identity)));
+      string pipeName = "SqlStudio-" + suffix;
+      bool firstInstance;
+      Mutex marker = new Mutex(false, @"Local\" + pipeName, out firstInstance);
+      if (firstInstance)
       {
-        // Try opening existing wait handle.
-        Logger.LogDebug("SqlStudio", 2, "Trying to open existing event wait handle\n");
-        eventWaitHandle = EventWaitHandle.OpenExisting(eventName);
-      }
-      catch
-      {
-        // Got exception => handle wasn't created yet.
-        InstanceProxy.IsFirstInstance = true;
-      }
-
-      if (InstanceProxy.IsFirstInstance)
-      {
-        Logger.LogDebug("SqlStudio", 2, "This is the first application instance\n");
-
-        // Since this is the first instance we need to set up our communication infrastructure.
-        eventWaitHandle = new EventWaitHandle(false, EventResetMode.AutoReset, eventName);
-        ThreadPool.RegisterWaitForSingleObject(eventWaitHandle, WaitOrTimerCallback, callback,
-          Timeout.Infinite, false);
-        eventWaitHandle.Close();
-
-        // Register shared type (used to pass data between processes).
-        RegisterRemoteType(name);
-      }
-      else
-      {
-        Logger.LogDebug("SqlStudio", 2, "Another application instance is already running\n");
-
-        // We are second in a row, so pass application arguments to the shared object and quit.
-        UpdateRemoteObject(name);
-
-        if (eventWaitHandle != null)
-          eventWaitHandle.Set();
-      }
-
-      return InstanceProxy.IsFirstInstance;
-    }
-
-    /// <summary>
-    /// Sends the stored command line arguments over to the first instance.
-    /// </summary>
-    /// <param name="uri">The name used to identify the application.</param>
-    private static void UpdateRemoteObject(string uri)
-    {
-      Logger.LogDebug("SqlStudio", 2, "Sending our command line arguments to the first instance\n");
-
-      // Open an inter-process-communication channel to the target application.
-      var clientChannel = new IpcClientChannel();
-      ChannelServices.RegisterChannel(clientChannel, true);
-
-      // Get shared object from other process.
-      var proxy = Activator.GetObject(typeof(InstanceProxy),
-        String.Format("ipc://{0}.{1}.{2}/{2}", Environment.MachineName, Environment.UserName, uri)) as InstanceProxy;
-
-      // If we got a proxy object then pass the current command line arguments on.
-      if (proxy != null)
+        instanceMutex = marker; // Keeping the handle alive reserves this instance until process exit.
         try
         {
-          proxy.SetCommandLineArgs(InstanceProxy.IsFirstInstance, InstanceProxy.CommandLineArgs);
+          NamedPipeServerStream server = CreateServer(pipeName);
+          AppDomain.CurrentDomain.ProcessExit += delegate
+          {
+            shutdown.Cancel();
+            instanceMutex.Dispose();
+          };
+          _ = ListenAsync(pipeName, server, callback);
+          return true;
         }
         catch
         {
-          Logger.LogError("SqlStudio", "Sending command line parameters to existing instance failed.\n");
-          MessageBox.Show("SqlStudio encountered a problem when trying to pass on command line parameters" +
-            " to the already running SqlStudio instance. Maybe there's a hanging SqlStudio process that is" +
-            " pretending to be the current instance.\n\nPlease kill the hanging process and try again.",
-            "SqlStudio Execution Problem", MessageBoxButtons.OK, MessageBoxIcon.Error);
+          instanceMutex.Dispose();
+          instanceMutex = null;
+          throw;
         }
+      }
 
-      // Finally clean up. We are done.
-      ChannelServices.UnregisterChannel(clientChannel);
+      using (marker)
+      {
+        try
+        {
+          using (NamedPipeClientStream client = new NamedPipeClientStream(".", pipeName,
+            PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly))
+          using (CancellationTokenSource timeout = new CancellationTokenSource(ConnectionTimeoutMilliseconds))
+          {
+            client.ConnectAsync(timeout.Token).GetAwaiter().GetResult();
+            byte[] message = InstanceProxy.EncodeArguments(args);
+            client.WriteAsync(message, 0, message.Length, timeout.Token).GetAwaiter().GetResult();
+            byte[] acknowledgement = new byte[1];
+            if (client.ReadAsync(acknowledgement, 0, 1, timeout.Token).GetAwaiter().GetResult() != 1 ||
+              acknowledgement[0] != 1)
+              throw new IOException("The running instance did not acknowledge the command line.");
+          }
+        }
+        catch (Exception exception)
+        {
+          Logger.LogError("SqlStudio", "Sending command line parameters to existing instance failed: " +
+            exception.Message + "\n");
+          MessageBox.Show("SqlStudio could not pass command line parameters to the running instance. " +
+            "Close the existing SqlStudio process and try again.", "SqlStudio Execution Problem",
+            MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+      }
+      return false;
     }
 
-    /// <summary>
-    /// Registers our instance proxy so we can use it in IPC.
-    /// </summary>
-    /// <param name="uri">The name used to identify the application.</param>
-    private static void RegisterRemoteType(string uri)
+    private static NamedPipeServerStream CreateServer(string name)
     {
-      Logger.LogDebug("SqlStudio", 2, "Registering IPC channel and instance proxy\n");
-
-      // Create and register the IPC channel for communication.
-      var serverChannel = new IpcServerChannel(
-        String.Format("{0}.{1}.{2}", Environment.MachineName, Environment.UserName, uri));
-      ChannelServices.RegisterChannel(serverChannel, true);
-
-      // Register the proxy type...
-      RemotingConfiguration.RegisterWellKnownServiceType(
-        typeof(InstanceProxy), uri, WellKnownObjectMode.Singleton);
-
-      // ... and take care that things are cleaned up when the process goes down.
-      Process process = Process.GetCurrentProcess();
-      process.Exited += delegate { ChannelServices.UnregisterChannel(serverChannel); };
+      return new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
+        PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
     }
 
-    /// <summary>
-    /// Callback triggered if the wait handle is set. This means a new process was started and
-    /// we have to pass on its command line parameters to the first instance.
-    /// </summary>
-    /// <param name="state">The application callback.</param>
-    /// <param name="timedOut">Can never be true as we have an infinite timeout.</param>
-    private static void WaitOrTimerCallback(object state, bool timedOut)
+    private static async Task ListenAsync(string name, NamedPipeServerStream server,
+      EventHandler<InstanceCallbackEventArgs> callback)
     {
-      Logger.LogDebug("SqlStudio", 2, "Application instance wait handle was triggered\n");
-
-      var callback = state as EventHandler<InstanceCallbackEventArgs>;
-      if (callback == null)
-        return;
-
-      // Invoke the first instance's application callback so it can do what it needs to do
-      // with the given parameters.
-      Logger.LogDebug("SqlStudio", 2, "Sending passed-in command line arguments to the callback\n");
-      callback(state,
-        new InstanceCallbackEventArgs(InstanceProxy.IsFirstInstance, InstanceProxy.CommandLineArgs)
-      );
+      while (!shutdown.IsCancellationRequested)
+      {
+        using (server)
+        {
+          try
+          {
+            await server.WaitForConnectionAsync(shutdown.Token).ConfigureAwait(false);
+            using (CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(shutdown.Token))
+            {
+              timeout.CancelAfter(ConnectionTimeoutMilliseconds);
+              string[] args = await InstanceProxy.ReadArgumentsAsync(server, timeout.Token).ConfigureAwait(false);
+              await server.WriteAsync(new byte[] { 1 }, 0, 1, timeout.Token).ConfigureAwait(false);
+              // Each request owns its arguments, avoiding races between successive launches.
+              callback(null, new InstanceCallbackEventArgs(false, args));
+            }
+          }
+          catch (Exception exception) when (exception is IOException || exception is OperationCanceledException ||
+            exception is ArgumentException || exception is InvalidDataException)
+          {
+            if (!shutdown.IsCancellationRequested)
+              Logger.LogError("SqlStudio", "Single-instance communication failed: " + exception.Message + "\n");
+          }
+          catch (Exception exception)
+          {
+            Logger.LogError("SqlStudio", "Single-instance callback failed: " + exception.Message + "\n");
+          }
+        }
+        if (shutdown.IsCancellationRequested)
+          break;
+        try
+        {
+          server = CreateServer(name);
+        }
+        catch (Exception exception)
+        {
+          Logger.LogError("SqlStudio", "Cannot restart single-instance communication: " + exception.Message + "\n");
+          break;
+        }
+      }
     }
   }
 }

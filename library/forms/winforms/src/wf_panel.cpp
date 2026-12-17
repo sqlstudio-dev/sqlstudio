@@ -37,6 +37,14 @@ using namespace MySQL::Controls;
 
 //----------------- FillLayout ---------------------------------------------------------------------
 
+void FillLayout::ApplyContentBounds(Control ^ control, const Drawing::Rectangle % bounds) {
+  // Binding a delegate directly to the abstract interface method emits ldftn,
+  // which the CLR rejects. Bind this concrete method and dispatch virtually here.
+  safe_cast<ValueSetter ^>(control)->ApplyContentBounds(bounds);
+}
+
+//-------------------------------------------------------------------------------------------------
+
 System::Drawing::Size FillLayout::ComputeLayout(Control ^ control, System::Drawing::Size proposedSize,
                                                 bool resizeChildren) {
   if (control->Controls->Count > 0) {
@@ -76,7 +84,6 @@ System::Drawing::Size FillLayout::ComputeLayout(Control ^ control, System::Drawi
       // Now stretch the client control to fill the entire display area.
       ViewWrapper::remove_auto_resize(content, AutoResizeMode::ResizeBoth);
 
-      ValueSetter ^ valueSetter = dynamic_cast<ValueSetter ^>(control);
       System::Drawing::Rectangle newBounds = System::Drawing::Rectangle(inner.Location, proposedSize);
 
       // Windows has a nesting depth limitation, which is for 64 bit Windows versions quite low
@@ -91,9 +98,8 @@ System::Drawing::Size FillLayout::ComputeLayout(Control ^ control, System::Drawi
         content->Bounds = newBounds;
       else {
         // The value for the content can be asynchronously only if a handle is created on the parent panel.
-        ApplyBoundsDelegate ^ applyBoundsDelegate =
-          gcnew ApplyBoundsDelegate(valueSetter, &ValueSetter::ApplyContentBounds);
-        control->BeginInvoke(applyBoundsDelegate, gcnew array<Object ^>{newBounds});
+        ApplyBoundsDelegate ^ applyBoundsDelegate = gcnew ApplyBoundsDelegate(&FillLayout::ApplyContentBounds);
+        control->BeginInvoke(applyBoundsDelegate, gcnew array<Object ^>{control, newBounds});
       }
     }
 

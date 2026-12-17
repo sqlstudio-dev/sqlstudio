@@ -126,6 +126,7 @@ namespace MySQL.GUI.SqlStudio.Plugins
 
     #region Properties
 
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public WizardPluginPages WizardPages
     {
       get { return wizardPages; }
